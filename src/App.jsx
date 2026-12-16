@@ -3,7 +3,7 @@ import { useRoom } from './hooks/useRoom.js';
 import Home from './components/Home.jsx';
 import Lobby from './components/Lobby.jsx';
 import Game from './components/Game.jsx';
-import { Modal, Toasts } from './components/ui.jsx';
+import { Modal, Toasts, useTheme } from './components/ui.jsx';
 
 function useToasts() {
   const [items, setItems] = useState([]);
@@ -40,6 +40,7 @@ function useWakeLock(active) {
 export default function App() {
   const [toasts, toast] = useToasts();
   const room = useRoom(toast);
+  const [theme, cycleTheme] = useTheme();
   useWakeLock(!!room.session);
 
   useEffect(() => {
@@ -59,8 +60,8 @@ export default function App() {
         </button>
       </div>
     );
-  else if (room.pub.phase === 'lobby') screen = <Lobby room={room} toast={toast} />;
-  else screen = <Game room={room} />;
+  else if (room.pub.phase === 'lobby') screen = <Lobby room={room} toast={toast} theme={theme} cycleTheme={cycleTheme} />;
+  else screen = <Game room={room} toast={toast} theme={theme} cycleTheme={cycleTheme} />;
 
   return (
     <>
@@ -71,7 +72,7 @@ export default function App() {
           title={room.notice.title}
           onClose={room.clearNotice}
           actions={
-            <button className="btn btn-primary" onClick={room.clearNotice}>
+            <button className="btn btn-gold" onClick={room.clearNotice}>
               OK
             </button>
           }

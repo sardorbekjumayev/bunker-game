@@ -5,10 +5,13 @@ import { saveHostData } from './session.js';
 import * as E from '../game/engine.js';
 
 const HEARTBEAT_MS = 3000;
+const TICK_MS = 400; // the host's game clock: phases advance on their own
 const OFFLINE_AFTER_MS = 16000;
 
 export class HostRoom {
-  static async create({ name, hostId, keys, onStatus }) {
+  static async create({ name, hostId, keys, settings, onStatus }) {
+    // validate the room settings before touching the network
+    E.createRoom({ code: 'CHECK', hostId, hostName: name, settings });
     let client = null;
     let idx = 0;
     let lastErr;
@@ -22,7 +25,7 @@ export class HostRoom {
     }
     if (!client) throw new Error(`Could not reach the relay server (${lastErr?.message || 'network error'}). Check your internet connection.`);
     const code = makeCode(idx);
-    const state = E.createRoom({ code, hostId, hostName: name });
+    const state = E.createRoom({ code, hostId, hostName: name, settings });
     const room = new HostRoom({ code, hostId, keys, state, peers: {} });
     await room.attach(client);
     return room;
@@ -51,6 +54,7 @@ export class HostRoom {
     this.listeners = new Set();
     this.publishTimer = null;
     this.closed = false;
+    this.signalHandlers = new Set();
     const now = Date.now();
     for (const p of state.players) this.lastSeen[p.id] = now;
   }
@@ -74,6 +78,38 @@ export class HostRoom {
     this.persist();
     await this.publishAll();
     this.hb = setInterval(() => this.heartbeat(), HEARTBEAT_MS);
+    this.clock = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  // The server-side clock. Deadlines live in the persisted state, so a refresh of
+  // the host's page continues the same countdown instead of restarting it.
+  tick() {
+    if (this.closed) return;
+    try {
+      const next = E.tick(this.state);
+      if (next !== this.state) this.commit(next);
+    } catch (err) {
+      console.error('tick failed', err);
+    }
+  }
+
+  onSignal(fn) {
+    this.signalHandlers.add(fn);
+    return () => this.signalHandlers.delete(fn);
+  }
+
+  // Voice-chat signalling (WebRTC offers/answers/ICE) is relayed through the host,
+  // over the same encrypted channel as everything else.
+  relaySignal(from, to, data) {
+    const target = this.state.players.find((p) => p.id === to);
+    if (!target || target.left || target.bot) return;
+    if (JSON.stringify(data ?? null).length > 12000) return;
+    if (to === this.hostId) for (const fn of this.signalHandlers) fn({ from, data });
+    else this.sendEvent(to, { type: 'signal', from, data });
+  }
+
+  sendSignal(to, data) {
+    this.relaySignal(this.hostId, to, data);
   }
 
   publishMeta() {
@@ -174,6 +210,7 @@ export class HostRoom {
         this.schedulePublish();
         return;
       }
+      if (action.type === 'signal') return this.relaySignal(from, action.to, action.data);
       if (action.type === 'join') {
         this.commit(E.addPlayer(this.state, from, action.name));
         this.sentPrivate[from] = null; // force a fresh private copy
@@ -232,7 +269,7 @@ export class HostRoom {
     const now = Date.now();
     let s = this.state;
     for (const p of s.players) {
-      if (p.id === this.hostId || p.left) continue;
+      if (p.id === this.hostId || p.left || p.bot) continue;
       const online = now - (this.lastSeen[p.id] || 0) < OFFLINE_AFTER_MS;
       if (p.connected !== online) s = E.setConnected(s, p.id, online);
     }
@@ -243,6 +280,7 @@ export class HostRoom {
   async close() {
     this.closed = true;
     clearInterval(this.hb);
+    clearInterval(this.clock);
     clearTimeout(this.publishTimer);
     if (this.client) {
       for (let i = 0; i < 3; i++) pub(this.client, this.T.hb, { closed: true }, { qos: 1 });
@@ -256,6 +294,7 @@ export class HostRoom {
   stop() {
     this.closed = true;
     clearInterval(this.hb);
+    clearInterval(this.clock);
     clearTimeout(this.publishTimer);
     this.client?.end(true);
   }
