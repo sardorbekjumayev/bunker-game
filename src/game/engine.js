@@ -1,5 +1,7 @@
-// Bunker game engine. Pure state transitions, executed only on the host device.
-// Every action returns a NEW state object; invalid actions throw GameError.
+// Bunker game engine. Pure state transitions, executed only on the host device
+// (the host is the authoritative "server"). Every action returns a NEW state
+// object; invalid actions throw GameError. Phases advance on their own: `tick()`
+// moves the game forward when a phase timer runs out — nobody presses "next".
 import CARDS from '../data/cards.en.json';
 
 export const TYPES = ['profession', 'bio', 'health', 'hobby', 'goods', 'facts'];
@@ -22,12 +24,40 @@ export const PASSIVE_EFFECTS = ['protect_oldest', 'protect_youngest', 'protect_l
 export const EXILE_ONLY_EFFECTS = ['took_with_me', 'secret_threat', 'diversion'];
 export const VOTE_EFFECTS = ['loud_voice', 'plan_b', 'compromat', 'discredit'];
 
+// Short fixed pauses so everyone can see what happened before the game moves on.
+export const RESULTS_SEC = 7;
+export const EXILE_SEC = 8;
+export const MIN_DEFENSE_SEC = 15;
+
+export const PACES = {
+  fast: { revealSec: 20, speechSec: 20, discussSec: 45, voteSec: 30, finalSec: 60 },
+  standard: { revealSec: 30, speechSec: 30, discussSec: 90, voteSec: 45, finalSec: 120 },
+  relaxed: { revealSec: 45, speechSec: 60, discussSec: 180, voteSec: 60, finalSec: 240 },
+};
+// [min, max] for every timer; 0 seconds of speech skips the introductions.
+const TIMER_LIMITS = {
+  revealSec: [10, 180],
+  speechSec: [0, 180],
+  discussSec: [15, 600],
+  voteSec: [15, 180],
+  finalSec: [30, 600],
+};
+
+export const DEFAULT_SETTINGS = {
+  roomName: '',
+  maxPlayers: 8,
+  survivors: 3,
+  ...PACES.standard,
+  lastExiledVotes: true,
+};
+
+export const REACTIONS = ['👍', '👎', '😂', '😮', '😡', '🤔', '🔥', '💀'];
+const REACT_GAP_MS = 600;
+
 export class GameError extends Error {}
 const fail = (msg) => {
   throw new GameError(msg);
 };
-
-export const DEFAULT_SETTINGS = { speechSec: 30, discussSec: 60, finalSec: 180, lastExiledVotes: true };
 
 // ---------- helpers ----------
 const uniq = (a) => [...new Set(a)];
@@ -46,24 +76,25 @@ const need = (s, id) => byId(s, id) || fail('Player not found');
 const isHost = (s, id) => s.hostId === id;
 export const activePlayers = (s) => s.players.filter((p) => !p.exiled);
 const tablePlayers = (s) => s.players.filter((p) => !p.left);
+const nameOf = (s, id) => byId(s, id)?.name || '?';
 
+// Only the latest notable event is kept — the UI shows it as a one-line notice.
 function log(s, now, text) {
-  s.log.push({ t: now, text });
-  if (s.log.length > 200) s.log.splice(0, s.log.length - 200);
+  s.event = { t: now, text };
 }
 function setTimer(s, now, sec, label) {
-  s.timer = sec > 0 ? { label, sec, endsAt: now + sec * 1000 } : null;
+  s.timer = { label, sec, startsAt: now, endsAt: now + sec * 1000 };
 }
 
-export function placesFor(n) {
-  return Math.max(1, Math.floor(n / 2));
+export function clampSurvivors(survivors, n) {
+  return Math.max(1, Math.min(Math.round(survivors) || 1, n - 1));
 }
 
 // How many players are exiled in each of the 5 rounds. Round 1 is always an
-// introduction round without a vote; the remaining exiles are spread over
-// rounds 2-5, with extra votes pushed to the later rounds.
-export function exilePlan(n) {
-  const total = Math.max(0, n - placesFor(n));
+// introduction round without a vote; the exiles are spread over rounds 2-5,
+// with extra votes pushed to the later rounds.
+export function exilePlan(n, places) {
+  const total = Math.max(0, n - places);
   const plan = [0, 0, 0, 0, 0];
   if (total <= 4) {
     for (let i = 0; i < total; i++) plan[4 - i] = 1;
@@ -92,7 +123,7 @@ function drawValue(s, type, rng) {
   if (!s.decks[type].length) s.decks[type] = shuffle(uniq(CARDS[SOURCE[type]].items), rng);
   return s.decks[type].pop();
 }
-function drawSpecial(s, rng) {
+function drawSpecial(s) {
   if (!s.specialDeck.length) return null;
   const idx = s.specialDeck.pop();
   const c = CARDS.specials.items[idx];
@@ -115,39 +146,79 @@ function neighbour(s, id, side, { skipExiled = false } = {}) {
 export const leftOf = (s, id, o) => neighbour(s, id, 'left', o);
 export const rightOf = (s, id, o) => neighbour(s, id, 'right', o);
 
+// ---------- settings ----------
+// Validates a settings patch against the room. Throws GameError on bad input.
+export function sanitizeSettings(current, patch = {}, playerCount = 1) {
+  const s = { ...DEFAULT_SETTINGS, ...current };
+  const num = (v) => {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) fail('Settings must be numbers.');
+    return n;
+  };
+  if (patch.roomName != null) s.roomName = String(patch.roomName).replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (patch.pace != null) {
+    if (!PACES[patch.pace]) fail('Unknown game pace.');
+    Object.assign(s, PACES[patch.pace]);
+  }
+  for (const [k, [lo, hi]] of Object.entries(TIMER_LIMITS)) if (patch[k] != null) s[k] = Math.max(lo, Math.min(hi, num(patch[k])));
+  if (patch.lastExiledVotes != null) s.lastExiledVotes = !!patch.lastExiledVotes;
+  if (patch.maxPlayers != null) s.maxPlayers = num(patch.maxPlayers);
+  if (patch.survivors != null) s.survivors = num(patch.survivors);
+  if (s.maxPlayers < MIN_PLAYERS || s.maxPlayers > MAX_PLAYERS) fail(`A room holds ${MIN_PLAYERS}–${MAX_PLAYERS} players.`);
+  if (s.maxPlayers < playerCount) fail(`${playerCount} players are already in the room. Remove someone before lowering the limit.`);
+  if (s.survivors < 1) fail('The bunker needs at least 1 place.');
+  if (s.survivors >= s.maxPlayers) fail(`With ${s.maxPlayers} player slots the bunker can have at most ${s.maxPlayers - 1} places.`);
+  return s;
+}
+
+export function paceOf(settings) {
+  return Object.keys(PACES).find((k) => Object.entries(PACES[k]).every(([key, v]) => settings[key] === v)) || 'custom';
+}
+
+// ---------- bunker conditions ----------
+const SPACE = [30, 45, 60, 80, 100, 120, 150, 200];
+const STAY = ['3 months', '6 months', '1 year', '18 months', '2 years', '3 years', '5 years'];
+const FOOD = ['1 month', '3 months', '6 months', '1 year', '2 years'];
+const WATER = ['Artesian well', 'Filtration plant', 'Rainwater tanks', 'Bottled stock only', 'Underground river', 'None'];
+const KITCHEN = ['Full kitchen', 'Camp stove', 'Microwave only', 'No kitchen'];
+function rollConditions(rng) {
+  return { space: pick(SPACE, rng), stay: pick(STAY, rng), food: pick(FOOD, rng), water: pick(WATER, rng), kitchen: pick(KITCHEN, rng) };
+}
+
 // ---------- room / lobby ----------
-function newPlayer(id, name) {
-  return { id, name, connected: true, exiled: false, left: false, exiledRound: null, cards: [], specials: [] };
+function newPlayer(id, name, bot = false) {
+  return { id, name, bot, connected: true, exiled: false, left: false, exiledRound: null, cards: [], specials: [] };
 }
 
 function cleanName(s, name, selfId) {
-  let base = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Survivor';
+  const base = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Survivor';
   let n = base;
   let i = 2;
   while (s.players.some((p) => p.id !== selfId && p.name.toLowerCase() === n.toLowerCase())) n = `${base} ${i++}`;
   return n;
 }
 
-export function createRoom({ code, hostId, hostName, now = Date.now() }) {
+export function createRoom({ code, hostId, hostName, settings = {}, now = Date.now() }) {
   const s = {
-    v: 1,
+    v: 2,
     code,
     hostId,
     phase: 'lobby',
     seq: 0,
     round: 0,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: sanitizeSettings(DEFAULT_SETTINGS, settings, 1),
     players: [],
-    log: [],
+    event: null,
+    reactions: [],
     game: 0,
   };
   s.players.push(newPlayer(hostId, cleanName(s, hostName, hostId)));
-  log(s, now, `${s.players[0].name} opened the bunker room.`);
+  void now;
   return s;
 }
 
 // Called by the host transport when a join message arrives.
-export function addPlayer(state, id, name, now = Date.now()) {
+export function addPlayer(state, id, name) {
   const s = structuredClone(state);
   const existing = byId(s, id);
   if (existing) {
@@ -157,11 +228,19 @@ export function addPlayer(state, id, name, now = Date.now()) {
     return s;
   }
   if (s.phase !== 'lobby') fail('This game has already started. New players cannot join.');
-  if (s.players.length >= MAX_PLAYERS) fail(`The room is full (${MAX_PLAYERS} players max).`);
-  const p = newPlayer(id, cleanName(s, name, id));
-  s.players.push(p);
-  log(s, now, `${p.name} joined.`);
+  if (s.players.length >= s.settings.maxPlayers) fail(`The room is full (${s.settings.maxPlayers} players).`);
+  s.players.push(newPlayer(id, cleanName(s, name, id)));
   return s;
+}
+
+const BOT_NAMES = ['Ada', 'Boris', 'Cleo', 'Dima', 'Eva', 'Farid', 'Gulya', 'Hugo', 'Iris', 'Jasur', 'Kira', 'Leon', 'Mira', 'Nodir', 'Olga'];
+function addBot(s, actor) {
+  if (!isHost(s, actor)) fail('Only the room creator can add bots.');
+  if (s.phase !== 'lobby') fail('Bots can only be added in the lobby.');
+  if (s.players.length >= s.settings.maxPlayers) fail('The room is full.');
+  const free = BOT_NAMES.filter((n) => !s.players.some((p) => p.name === `Bot ${n}`));
+  const id = `bot${++s.seq}`;
+  s.players.push(newPlayer(id, cleanName(s, `Bot ${free[0] || s.seq}`, id), true));
 }
 
 export function setConnected(state, id, connected) {
@@ -181,13 +260,16 @@ function resetGameFields(s) {
     decks: {},
     specialDeck: [],
     catastrophe: null,
+    conditions: null,
     bunker: [],
     bunkerDeck: [],
     threatDeck: [],
     threats: [],
     marauders: 0,
     outside: [],
+    opened: null,
     turn: null,
+    ready: [],
     tiebreak: null,
     vote: null,
     lastExile: null,
@@ -199,37 +281,44 @@ function resetGameFields(s) {
     obligations: [],
     final: null,
     timer: null,
+    event: null,
   });
 }
 
 function startGame(s, actor, rng, now) {
-  if (!isHost(s, actor)) fail('Only the host can start the game.');
+  if (!isHost(s, actor)) fail('Only the room creator can start the game.');
   if (s.phase !== 'lobby') fail('The game is already running.');
   s.players = s.players.filter((p) => !p.left);
   const n = s.players.length;
   if (n < MIN_PLAYERS) fail(`At least ${MIN_PLAYERS} players are needed.`);
+  if (s.settings.survivors >= n)
+    fail(`The bunker has ${s.settings.survivors} place(s): at least ${s.settings.survivors + 1} players are needed, or lower the bunker capacity.`);
   resetGameFields(s);
   s.game += 1;
-  s.log = [];
-  s.places = placesFor(n);
-  s.plan = exilePlan(n);
+  s.places = s.settings.survivors;
+  s.plan = exilePlan(n, s.places);
   for (const t of TYPES) s.decks[t] = shuffle(uniq(CARDS[SOURCE[t]].items), rng);
   s.specialDeck = shuffle(CARDS.specials.items.map((_, i) => i), rng);
   s.players = shuffle(s.players, rng); // random seating around the table
   for (const p of s.players) {
     Object.assign(p, { exiled: false, exiledRound: null, cards: [], specials: [] });
-    for (const t of TYPES) p.cards.push({ uid: uid(s), type: t, value: drawValue(s, t, rng), revealed: false, discarded: false });
-    const sp = drawSpecial(s, rng);
+    for (const t of TYPES) p.cards.push({ uid: uid(s), type: t, value: drawValue(s, t, rng), revealed: false, discarded: false, round: null });
+    const sp = drawSpecial(s);
     if (sp) p.specials.push(sp);
   }
   s.catastrophe = pick(CARDS.catastrophes.items, rng);
+  s.conditions = rollConditions(rng);
   const bunkerIdx = shuffle(CARDS.bunkers.items.map((_, i) => i), rng);
   s.bunker = bunkerIdx.slice(0, BUNKER_CARDS).map((i) => ({ ...CARDS.bunkers.items[i], revealed: false, status: 'in' }));
   s.bunkerDeck = bunkerIdx.slice(BUNKER_CARDS);
   s.threatDeck = shuffle(CARDS.threats.items.map((_, i) => i), rng);
-  log(s, now, `The game has started. Catastrophe: ${s.catastrophe.title}. The bunker has ${s.places} place(s) for ${n} players.`);
   startRound(s, 1, now);
 }
+
+// ---------- phase machine ----------
+// reveal (everyone opens one card) → speech (each player pitches in turn) →
+// discussion → [voting → results → (tiebreak → re-vote) → exiled]* → next round
+// After round 5, or once only `places` players are left: final → finalVote → over.
 
 function startRound(s, r, now) {
   s.round = r;
@@ -237,19 +326,15 @@ function startRound(s, r, now) {
   s.forcedType = null;
   s.vote = null;
   s.tiebreak = null;
+  s.turn = null;
   const b = s.bunker[r - 1];
-  if (b && !b.revealed) {
-    b.revealed = true;
-    if (b.status === 'in') log(s, now, `Round ${r}. Bunker card revealed: ${b.title}.`);
-    else log(s, now, `Round ${r}.`);
-  } else log(s, now, `Round ${r}.`);
-  const act = activePlayers(s);
-  const off = (r - 1) % act.length;
-  const order = [...act.slice(off), ...act.slice(0, off)].map((p) => p.id);
-  s.turn = { order, index: 0, revealed: false };
+  if (b && !b.revealed) b.revealed = true;
   s.phase = 'reveal';
-  s.timer = null;
-  skipEmptyTurns(s, now);
+  s.opened = activePlayers(s)
+    .filter((p) => !hiddenCards(p).length)
+    .map((p) => p.id);
+  setTimer(s, now, s.settings.revealSec, 'Open a card');
+  if (allOpened(s)) startSpeech(s, now);
 }
 
 export function hiddenCards(p) {
@@ -263,82 +348,88 @@ export function requiredType(s, p) {
   return null;
 }
 
-function currentTurnId(s) {
-  return s.turn ? s.turn.order[s.turn.index] : null;
-}
+const allOpened = (s) => activePlayers(s).every((p) => s.opened.includes(p.id));
 
-function skipEmptyTurns(s, now) {
-  while (s.turn && s.turn.index < s.turn.order.length) {
-    const p = byId(s, currentTurnId(s));
-    if (p && !p.exiled && hiddenCards(p).length) return;
-    if (p && !p.exiled) log(s, now, `${p.name} has nothing left to reveal.`);
-    s.turn.index++;
-    s.turn.revealed = false;
-  }
-  if (s.turn) {
-    s.turn = null;
-    s.phase = 'discussion';
-    setTimer(s, now, s.settings.discussSec, 'Discussion');
-    log(s, now, 'Everyone has spoken. Open discussion.');
-  }
-}
-
-function doReveal(s, p, card, now) {
+function openCard(s, p, card, now) {
   card.revealed = true;
-  s.turn.revealed = true;
-  setTimer(s, now, s.settings.speechSec, `${p.name} speaks`);
-  log(s, now, `${p.name} revealed ${TYPE_LABEL[card.type]}: ${card.value}.`);
+  card.round = s.round;
+  s.opened.push(p.id);
+  if (allOpened(s)) startSpeech(s, now);
 }
 
 function reveal(s, actor, { cardUid }, now) {
-  if (s.phase !== 'reveal') fail('You cannot reveal cards right now.');
-  if (currentTurnId(s) !== actor) fail('It is not your turn.');
-  if (s.turn.revealed) fail('You have already revealed a card this turn.');
+  if (s.phase !== 'reveal') fail('Cards can only be opened during the card opening phase.');
   const p = need(s, actor);
+  if (p.exiled) fail('Exiled players do not open cards.');
+  if (s.opened.includes(actor)) fail('You have already opened a card this round.');
   const card = p.cards.find((c) => c.uid === cardUid);
-  if (!card || card.revealed || card.discarded) fail('That card cannot be revealed.');
+  if (!card || card.revealed || card.discarded) fail('That card cannot be opened.');
   const req = requiredType(s, p);
-  if (req && card.type !== req) fail(`You must reveal your ${TYPE_LABEL[req]} card this turn.`);
-  doReveal(s, p, card, now);
+  if (req && card.type !== req) fail(`This round you must open your ${TYPE_LABEL[req]} card.`);
+  openCard(s, p, card, now);
 }
 
-function revealRandom(s, actor, rng, now) {
-  if (!isHost(s, actor)) fail('Only the host can do that.');
-  if (s.phase !== 'reveal' || s.turn.revealed) fail('Nothing to reveal now.');
-  const p = need(s, currentTurnId(s));
+function revealRandomFor(s, p, rng, now) {
   const req = requiredType(s, p);
   const options = hiddenCards(p).filter((c) => !req || c.type === req);
-  if (!options.length) fail('Nothing to reveal.');
-  doReveal(s, p, pick(options, rng), now);
+  if (options.length) openCard(s, p, pick(options, rng), now);
+  else s.opened.push(p.id);
+}
+
+const currentSpeaker = (s) => (s.turn ? s.turn.order[s.turn.index] : null);
+
+function startSpeech(s, now) {
+  s.opened = null;
+  const order = activePlayers(s).map((p) => p.id);
+  const off = (s.round - 1) % Math.max(1, order.length);
+  if (!s.settings.speechSec || !order.length) return startDiscussion(s, now);
+  s.phase = 'speech';
+  s.turn = { order: [...order.slice(off), ...order.slice(0, off)], index: 0 };
+  setTimer(s, now, s.settings.speechSec, `${nameOf(s, currentSpeaker(s))} speaks`);
+}
+
+function nextSpeaker(s, now) {
+  s.turn.index++;
+  if (s.turn.index >= s.turn.order.length) {
+    s.turn = null;
+    return startDiscussion(s, now);
+  }
+  setTimer(s, now, s.settings.speechSec, `${nameOf(s, currentSpeaker(s))} speaks`);
+}
+
+function startDiscussion(s, now) {
+  s.phase = 'discussion';
+  s.ready = [];
+  setTimer(s, now, s.settings.discussSec, 'Discussion');
+}
+
+function afterDiscussion(s, now) {
+  s.ready = [];
+  if (remainingExiles(s) > 0) return startVote(s, 'exile', activePlayers(s).map((p) => p.id), now);
+  return endRound(s, now);
+}
+
+// Players can cut the discussion short: once everyone still in the running who
+// is online says "ready", the vote (or the next round) starts.
+function toggleReady(s, actor, now) {
+  if (s.phase !== 'discussion') fail('You can only skip the discussion while it is running.');
+  const p = need(s, actor);
+  if (p.exiled) fail('Only players still in the running decide when to stop talking.');
+  s.ready = s.ready.includes(actor) ? s.ready.filter((x) => x !== actor) : [...s.ready, actor];
+  const waiting = activePlayers(s).filter((x) => x.connected && !s.ready.includes(x.id));
+  if (!waiting.length) afterDiscussion(s, now);
 }
 
 function endTurn(s, actor, now) {
-  if (s.phase === 'reveal') {
-    const cur = currentTurnId(s);
-    if (cur !== actor && !isHost(s, actor)) fail('It is not your turn.');
-    if (!s.turn.revealed && !isHost(s, actor)) fail('Reveal a card first.');
-    if (!s.turn.revealed) log(s, now, `${byId(s, cur)?.name} was skipped by the host.`);
-    s.turn.index++;
-    s.turn.revealed = false;
-    s.timer = null;
-    skipEmptyTurns(s, now);
-    return;
+  if (s.phase === 'speech') {
+    if (currentSpeaker(s) !== actor) fail('It is not your turn to speak.');
+    return nextSpeaker(s, now);
   }
   if (s.phase === 'tiebreak') {
-    const cur = s.tiebreak.speakers[s.tiebreak.index];
-    if (cur !== actor && !isHost(s, actor)) fail('It is not your turn to speak.');
-    s.tiebreak.index++;
-    if (s.tiebreak.index >= s.tiebreak.speakers.length) {
-      const carry = s.tiebreak.carry;
-      const cands = s.tiebreak.speakers.filter((id) => !byId(s, id)?.exiled);
-      s.tiebreak = null;
-      startVote(s, 'revote', cands, now, carry);
-    } else {
-      setTimer(s, now, s.settings.speechSec, `${byId(s, s.tiebreak.speakers[s.tiebreak.index]).name} defends`);
-    }
-    return;
+    if (s.tiebreak.speakers[s.tiebreak.index] !== actor) fail('It is not your turn to speak.');
+    return nextDefender(s, now);
   }
-  fail('Nothing to end right now.');
+  fail('Nothing to finish right now.');
 }
 
 // ---------- voting ----------
@@ -370,8 +461,7 @@ function startVote(s, kind, candidates, now, carry = null) {
     planB: null,
   };
   s.phase = 'voting';
-  s.timer = null;
-  log(s, now, kind === 'revote' ? 'Re-vote between the tied players.' : 'Voting has started: who will be exiled from the bunker?');
+  setTimer(s, now, s.settings.voteSec, kind === 'revote' ? 'Re-vote' : 'Vote');
 }
 
 export function allowedTargets(s, voterId) {
@@ -403,34 +493,30 @@ export function tally(s) {
   return t;
 }
 
-function maybeCloseVote(s, now) {
-  const v = s.vote;
-  if (v && v.stage === 'collect' && v.voters.length && v.voters.every((id) => id in v.ballots)) {
-    v.stage = 'results';
-    log(s, now, 'All votes are in.');
-  }
+function showResults(s, now) {
+  s.vote.stage = 'results';
+  setTimer(s, now, RESULTS_SEC, 'Counting votes');
 }
 
+function maybeCloseVote(s, now) {
+  const v = s.vote;
+  if (v && s.phase === 'voting' && v.stage === 'collect' && v.voters.length && v.voters.every((id) => id in v.ballots)) showResults(s, now);
+}
+
+// One ballot per voter: a vote is final once cast (only "Plan B" reopens it).
 function castVote(s, actor, { target }, now) {
   const v = s.vote;
   if (s.phase !== 'voting' || !v || v.stage !== 'collect') fail('Voting is not open.');
   if (!v.voters.includes(actor)) fail('You cannot vote in this round.');
+  if (actor in v.ballots) fail('You have already voted.');
   if (!allowedTargets(s, actor).includes(target)) fail('You cannot vote for that player.');
   v.ballots[actor] = target;
   maybeCloseVote(s, now);
 }
 
-function closeVoting(s, actor, now) {
-  if (!isHost(s, actor)) fail('Only the host can close the vote.');
-  if (s.phase === 'voting' && s.vote?.stage === 'collect') {
-    s.vote.stage = 'results';
-    log(s, now, 'The host closed the vote. Missing votes count as abstentions.');
-    return;
-  }
-  if (s.phase === 'finalVote') return finishFinal(s, now);
-  fail('Nothing to close.');
-}
-
+// Tie-breaking rule: a tie in the first vote → each tied player gets a short
+// defence, then a re-vote between them. A tie in the re-vote (or a vote where
+// nobody voted at all) → the exile is drawn by lot among the leaders.
 function resolveVote(s, rng, now) {
   const v = s.vote;
   const t = tally(s);
@@ -439,15 +525,26 @@ function resolveVote(s, rng, now) {
   s.obligations = s.obligations.filter((id) => !(id in v.ballots));
   const carry = { double: v.double, discredited: v.discredited, compromat: v.compromat };
   if (leaders.length === 1) return exile(s, leaders[0], false, now);
-  if (v.kind === 'exile') {
+  if (v.kind === 'exile' && max > 0) {
     s.vote = null;
     s.phase = 'tiebreak';
     s.tiebreak = { speakers: leaders, index: 0, carry };
-    setTimer(s, now, s.settings.speechSec, `${byId(s, leaders[0]).name} defends`);
-    log(s, now, `Tie between ${leaders.map((id) => byId(s, id).name).join(', ')}. Each gets a final word, then a re-vote.`);
+    setTimer(s, now, Math.max(MIN_DEFENSE_SEC, s.settings.speechSec), `${nameOf(s, leaders[0])} defends`);
+    log(s, now, `Tie between ${leaders.map((id) => nameOf(s, id)).join(', ')}. Each defends, then a re-vote.`);
     return;
   }
   exile(s, pick(leaders, rng), true, now);
+}
+
+function nextDefender(s, now) {
+  s.tiebreak.index++;
+  if (s.tiebreak.index >= s.tiebreak.speakers.length) {
+    const carry = s.tiebreak.carry;
+    const cands = s.tiebreak.speakers.filter((id) => !byId(s, id)?.exiled);
+    s.tiebreak = null;
+    return startVote(s, 'revote', cands, now, carry);
+  }
+  setTimer(s, now, Math.max(MIN_DEFENSE_SEC, s.settings.speechSec), `${nameOf(s, s.tiebreak.speakers[s.tiebreak.index])} defends`);
 }
 
 function checkProtectCards(s, exiled, now) {
@@ -481,7 +578,7 @@ function exile(s, id, byLot, now) {
   checkProtectCards(s, p, now); // before revealing everything: age must have been public
   p.exiled = true;
   p.exiledRound = s.round;
-  for (const c of p.cards) c.revealed = true;
+  for (const c of p.cards) if (!c.revealed) Object.assign(c, { revealed: true, round: s.round });
   for (const sp of p.specials) if (PASSIVE_EFFECTS.includes(sp.effect)) sp.revealed = true;
   s.lastExiledId = id;
   s.exilesThisRound++;
@@ -489,9 +586,13 @@ function exile(s, id, byLot, now) {
   s.vote = null;
   s.tiebreak = null;
   s.phase = 'exiled';
-  s.timer = null;
   s.obligations = s.obligations.filter((x) => x !== id);
-  log(s, now, `${p.name} has been exiled from the bunker${byLot ? ' (drawn by lot after a second tie)' : ''}.`);
+  setTimer(s, now, EXILE_SEC, 'Eliminated');
+}
+
+function afterExile(s, now) {
+  if (remainingExiles(s) > 0) return startVote(s, 'exile', activePlayers(s).map((p) => p.id), now);
+  return endRound(s, now);
 }
 
 function endRound(s, now) {
@@ -521,14 +622,17 @@ function startFinal(s, now) {
   s.turn = null;
   s.vote = null;
   s.tiebreak = null;
-  for (const p of activePlayers(s)) for (const c of p.cards) c.revealed = true;
+  for (const p of activePlayers(s)) for (const c of p.cards) if (!c.revealed) Object.assign(c, { revealed: true, round: s.round });
   for (const b of s.bunker) b.revealed = true;
   s.threats = s.threatDeck.slice(0, threatCount(s)).map((i) => ({ ...CARDS.threats.items[i] }));
   for (let i = 0; i < s.marauders; i++) s.threats.push({ ...MARAUDERS });
   s.final = { ballots: {}, result: null };
   setTimer(s, now, s.settings.finalSec, 'Final discussion');
-  const names = activePlayers(s).map((p) => p.name).join(', ');
-  log(s, now, `The bunker doors close. Inside: ${names}. ${s.threats.length} threat(s) revealed.`);
+}
+
+function startFinalVote(s, now) {
+  s.phase = 'finalVote';
+  setTimer(s, now, s.settings.voteSec, 'Final vote');
 }
 
 function finalVoters(s) {
@@ -538,48 +642,99 @@ function finalVoters(s) {
 function castFinal(s, actor, { yes }, now) {
   if (s.phase !== 'finalVote') fail('The final vote is not open.');
   if (!finalVoters(s).includes(actor)) fail('You cannot vote.');
+  if (actor in s.final.ballots) fail('You have already voted.');
   s.final.ballots[actor] = !!yes;
   if (finalVoters(s).every((id) => id in s.final.ballots)) finishFinal(s, now);
 }
 
-function finishFinal(s, now) {
+function finishFinal(s) {
   const vals = Object.values(s.final.ballots);
   const yes = vals.filter(Boolean).length;
   const no = vals.length - yes;
-  const survived = yes >= no;
-  s.final.result = { survived, yes, no };
+  s.final.result = { survived: yes >= no, yes, no };
   s.phase = 'over';
   s.timer = null;
-  log(s, now, survived ? `The group survives the threats (${yes} vs ${no}).` : `The group does not survive the threats (${yes} vs ${no}).`);
 }
 
-// ---------- host "next" ----------
-function next(s, actor, rng, now) {
-  if (!isHost(s, actor)) fail('Only the host can move the game forward.');
+// ---------- the clock ----------
+// What happens when the current phase's time is up.
+function onTimeout(s, rng, now) {
   switch (s.phase) {
     case 'reveal':
-      return endTurn(s, actor, now);
-    case 'tiebreak':
-      return endTurn(s, actor, now);
-    case 'discussion':
-      if (remainingExiles(s) > 0) return startVote(s, 'exile', activePlayers(s).map((p) => p.id), now);
-      return endRound(s, now);
-    case 'voting':
-      if (s.vote.stage === 'collect') return closeVoting(s, actor, now);
-      return resolveVote(s, rng, now);
-    case 'exiled':
-      if (remainingExiles(s) > 0) return startVote(s, 'exile', activePlayers(s).map((p) => p.id), now);
-      return endRound(s, now);
-    case 'final':
-      s.phase = 'finalVote';
-      s.timer = null;
-      log(s, now, 'Final vote: will the people in the bunker survive the threats? Everyone votes, including the exiles.');
+      // players who did not choose in time get a random (allowed) card opened
+      for (const p of activePlayers(s)) if (s.phase === 'reveal' && !s.opened.includes(p.id)) revealRandomFor(s, p, rng, now);
+      if (s.phase === 'reveal') startSpeech(s, now);
       return;
+    case 'speech':
+      return nextSpeaker(s, now);
+    case 'discussion':
+      return afterDiscussion(s, now);
+    case 'voting':
+      if (s.vote.stage === 'collect') return showResults(s, now); // missing votes = abstentions
+      return resolveVote(s, rng, now);
+    case 'tiebreak':
+      return nextDefender(s, now);
+    case 'exiled':
+      return afterExile(s, now);
+    case 'final':
+      return startFinalVote(s, now);
     case 'finalVote':
       return finishFinal(s, now);
     default:
-      fail('Nothing to do now.');
+      s.timer = null;
   }
+}
+
+// Bots act a couple of seconds into each phase, at a slightly different moment each.
+function botDelay(s, id) {
+  const i = s.players.findIndex((p) => p.id === id);
+  return 1800 + ((i * 1370) % 3600);
+}
+
+function botMoves(s, now) {
+  if (!s.timer) return [];
+  const due = (id) => now - s.timer.startsAt >= botDelay(s, id);
+  const moves = [];
+  for (const p of s.players) {
+    if (!p.bot || p.left || !due(p.id)) continue;
+    if (s.phase === 'reveal' && !p.exiled && !s.opened.includes(p.id)) moves.push([p.id, { type: 'botReveal' }]);
+    else if (s.phase === 'speech' && currentSpeaker(s) === p.id) moves.push([p.id, { type: 'endTurn' }]);
+    else if (s.phase === 'tiebreak' && s.tiebreak.speakers[s.tiebreak.index] === p.id) moves.push([p.id, { type: 'endTurn' }]);
+    else if (s.phase === 'discussion' && !p.exiled && !s.ready.includes(p.id)) moves.push([p.id, { type: 'ready' }]);
+    else if (s.phase === 'voting' && s.vote.stage === 'collect' && s.vote.voters.includes(p.id) && !(p.id in s.vote.ballots))
+      moves.push([p.id, { type: 'botVote' }]);
+    else if (s.phase === 'finalVote' && !(p.id in s.final.ballots)) moves.push([p.id, { type: 'botFinal' }]);
+  }
+  return moves;
+}
+
+function botAction(s, id, action, rng, now) {
+  const p = need(s, id);
+  if (action.type === 'botReveal') return revealRandomFor(s, p, rng, now);
+  if (action.type === 'botVote') return castVote(s, id, { target: pick(allowedTargets(s, id), rng) }, now);
+  if (action.type === 'botFinal') return castFinal(s, id, { yes: rng() < 0.6 }, now);
+  return dispatch(s, id, action, rng, now);
+}
+
+// Advances the game when timers run out and lets bots act. Returns the same
+// object when nothing changed. Called by the host every half second.
+export function tick(state, { now = Date.now(), rng = Math.random } = {}) {
+  if (state.phase === 'lobby' || state.phase === 'over' || !state.timer) return state;
+  let s = null;
+  const draft = () => (s ||= structuredClone(state));
+  for (const [id, action] of botMoves(state, now)) {
+    try {
+      botAction(draft(), id, action, rng, now);
+    } catch {
+      /* the move became invalid after another bot's move */
+    }
+  }
+  for (let guard = 0; guard < 20; guard++) {
+    const cur = s || state;
+    if (!cur.timer || cur.timer.endsAt > now) break;
+    onTimeout(draft(), rng, now);
+  }
+  return s || state;
 }
 
 // ---------- special cards ----------
@@ -676,11 +831,12 @@ function useSpecial(s, actor, payload, rng, now) {
       v.planB = { prev: { ...v.ballots } };
       v.ballots = {};
       v.stage = 'collect';
+      setTimer(s, now, s.settings.voteSec, 'Re-vote (Plan B)');
       msg = 'played Plan B: everyone must re-vote for a different candidate';
       break;
     }
     case 'silence': {
-      if (!['discussion', 'voting', 'tiebreak', 'exiled', 'reveal'].includes(s.phase)) fail('Not now.');
+      if (!['discussion', 'voting', 'tiebreak', 'exiled', 'reveal', 'speech'].includes(s.phase)) fail('Not now.');
       s.silenceRound = s.round;
       msg = 'demanded silence: nobody speaks until the end of this round — gestures only';
       break;
@@ -741,7 +897,7 @@ function useSpecial(s, actor, payload, rng, now) {
       const c = cardOf(t, 'goods');
       t.cards = t.cards.filter((x) => x !== c);
       p.cards.push(c);
-      const extra = drawSpecial(s, rng);
+      const extra = drawSpecial(s);
       if (extra) t.specials.push(extra);
       msg = `took a baggage card from ${t.name}${extra ? `; ${t.name} draws an extra special card` : ''}`;
       break;
@@ -749,6 +905,7 @@ function useSpecial(s, actor, payload, rng, now) {
     default:
       fail('Unknown card.');
   }
+
   sp.used = true;
   sp.revealed = true;
   log(s, now, `★ ${p.name} played "${sp.title}" and ${msg}.`);
@@ -760,7 +917,6 @@ function removePlayer(s, id, reason, now) {
   const p = need(s, id);
   if (s.phase === 'lobby') {
     s.players = s.players.filter((x) => x.id !== id);
-    log(s, now, `${p.name} ${reason}.`);
     return;
   }
   p.left = true;
@@ -770,16 +926,20 @@ function removePlayer(s, id, reason, now) {
     p.exiledRound = s.round;
   }
   log(s, now, `${p.name} ${reason}.`);
+  if (s.phase === 'reveal' && allOpened(s)) startSpeech(s, now);
   if (s.turn) {
-    const cur = currentTurnId(s);
+    const cur = currentSpeaker(s);
     const i = s.turn.order.indexOf(id);
     if (i >= 0) {
       s.turn.order.splice(i, 1);
       if (i < s.turn.index) s.turn.index--;
-      if (cur === id) s.turn.revealed = false;
-      skipEmptyTurns(s, now);
+      if (cur === id) {
+        s.turn.index--;
+        nextSpeaker(s, now);
+      }
     }
   }
+  if (s.phase === 'discussion') s.ready = s.ready.filter((x) => x !== id);
   if (s.vote) {
     const v = s.vote;
     v.voters = v.voters.filter((x) => x !== id);
@@ -787,115 +947,135 @@ function removePlayer(s, id, reason, now) {
     delete v.ballots[id];
     for (const [voter, target] of Object.entries(v.ballots)) if (target === id) delete v.ballots[voter];
     if (v.candidates.length <= 1 || activePlayers(s).length <= s.places) {
+      // the leaver counts as this vote's exile
       s.vote = null;
       s.phase = 'exiled';
+      s.exilesThisRound++;
       s.lastExile = { playerId: id, byLot: false, left: true };
+      setTimer(s, now, EXILE_SEC, 'Eliminated');
     } else maybeCloseVote(s, now);
   }
   if (s.tiebreak) {
-    s.tiebreak.speakers = s.tiebreak.speakers.filter((x, k) => x !== id || k < s.tiebreak.index);
-    if (s.tiebreak.index >= s.tiebreak.speakers.length) {
-      const carry = s.tiebreak.carry;
-      const cands = s.tiebreak.speakers.filter((x) => !byId(s, x).exiled);
-      s.tiebreak = null;
-      if (cands.length > 1) startVote(s, 'revote', cands, now, carry);
-      else {
+    const cur = s.tiebreak.speakers[s.tiebreak.index];
+    const before = s.tiebreak.index;
+    s.tiebreak.speakers = s.tiebreak.speakers.filter((x, k) => x !== id || k < before);
+    if (cur === id) {
+      s.tiebreak.index--;
+      nextDefender(s, now);
+      if (s.vote && s.vote.candidates.length <= 1) {
+        s.vote = null;
         s.phase = 'exiled';
+        s.exilesThisRound++;
         s.lastExile = { playerId: id, byLot: false, left: true };
+        setTimer(s, now, EXILE_SEC, 'Eliminated');
       }
     }
   }
   if (s.phase === 'finalVote' && finalVoters(s).every((x) => x in s.final.ballots)) finishFinal(s, now);
 }
 
+function react(s, actor, { emoji }, now) {
+  if (!REACTIONS.includes(emoji)) fail('Unknown reaction.');
+  const last = s.reactions.findLast?.((r) => r.by === actor) ?? [...s.reactions].reverse().find((r) => r.by === actor);
+  if (last && now - last.at < REACT_GAP_MS) return;
+  s.reactions = [...s.reactions.slice(-11), { id: uid(s), by: actor, emoji, at: now }];
+}
+
 // ---------- dispatcher ----------
-export function applyAction(state, actor, action, { rng = Math.random, now = Date.now() } = {}) {
-  const s = structuredClone(state);
-  if (!byId(s, actor)) fail('You are not in this room.');
+function dispatch(s, actor, action, rng, now) {
   switch (action?.type) {
     case 'start':
-      startGame(s, actor, rng, now);
-      break;
-    case 'settings': {
-      if (!isHost(s, actor)) fail('Only the host can change settings.');
-      const allowed = ['speechSec', 'discussSec', 'finalSec'];
-      for (const k of allowed)
-        if (action.settings?.[k] != null) s.settings[k] = Math.max(0, Math.min(900, Math.round(Number(action.settings[k]) || 0)));
-      if (action.settings?.lastExiledVotes != null) s.settings.lastExiledVotes = !!action.settings.lastExiledVotes;
-      break;
-    }
+      return startGame(s, actor, rng, now);
+    case 'settings':
+      if (!isHost(s, actor)) fail('Only the room creator can change settings.');
+      if (s.phase !== 'lobby') fail('Settings are locked once the game has started.');
+      s.settings = sanitizeSettings(s.settings, action.settings, s.players.length);
+      return;
+    case 'addBot':
+      return addBot(s, actor);
     case 'rename':
       if (s.phase !== 'lobby') fail('Names can only be changed in the lobby.');
       need(s, actor).name = cleanName(s, action.name, actor);
-      break;
+      return;
     case 'kick':
-      if (!isHost(s, actor)) fail('Only the host can remove players.');
-      if (action.target === actor) fail('The host cannot remove themselves.');
-      removePlayer(s, action.target, 'was removed by the host', now);
-      break;
+      if (!isHost(s, actor)) fail('Only the room creator can remove players.');
+      if (action.target === actor) fail('The room creator cannot remove themselves.');
+      return removePlayer(s, action.target, 'was removed from the room', now);
     case 'leave':
-      if (isHost(s, actor)) fail('The host closes the room instead of leaving.');
-      removePlayer(s, actor, 'left the game', now);
-      break;
+      if (isHost(s, actor)) fail('The room creator closes the room instead of leaving.');
+      return removePlayer(s, actor, 'left the game', now);
     case 'reveal':
-      reveal(s, actor, action, now);
-      break;
-    case 'revealRandom':
-      revealRandom(s, actor, rng, now);
-      break;
+      return reveal(s, actor, action, now);
     case 'endTurn':
-      endTurn(s, actor, now);
-      break;
-    case 'next':
-      next(s, actor, rng, now);
-      break;
+      return endTurn(s, actor, now);
+    case 'ready':
+      return toggleReady(s, actor, now);
     case 'vote':
-      castVote(s, actor, action, now);
-      break;
-    case 'closeVoting':
-      closeVoting(s, actor, now);
-      break;
+      return castVote(s, actor, action, now);
     case 'finalVote':
-      castFinal(s, actor, action, now);
-      break;
+      return castFinal(s, actor, action, now);
     case 'special':
-      useSpecial(s, actor, action, rng, now);
-      break;
-    case 'timer':
-      if (!isHost(s, actor)) fail('Only the host controls the timer.');
-      setTimer(s, now, Math.max(0, Math.min(900, Number(action.sec) || 0)), action.label || 'Timer');
-      break;
+      return useSpecial(s, actor, action, rng, now);
+    case 'react':
+      return react(s, actor, action, now);
+    case 'voice': {
+      // voice-chat presence, so every device knows whom to connect to
+      const p = need(s, actor);
+      p.voice = !!action.on;
+      p.muted = !!action.muted;
+      return;
+    }
     case 'restart':
-      if (!isHost(s, actor)) fail('Only the host can restart.');
+      if (!isHost(s, actor)) fail('Only the room creator can start a new game.');
+      if (s.phase !== 'over') fail('Wait until the game is over.');
       s.players = s.players.filter((p) => !p.left);
       for (const p of s.players) Object.assign(p, { exiled: false, exiledRound: null, cards: [], specials: [] });
       resetGameFields(s);
       s.phase = 'lobby';
-      log(s, now, 'The host started a new game with the same group. Waiting in the lobby.');
-      break;
+      if (s.settings.maxPlayers < s.players.length) s.settings.maxPlayers = s.players.length;
+      return;
     default:
       fail('Unknown action.');
   }
+}
+
+export function applyAction(state, actor, action, { rng = Math.random, now = Date.now() } = {}) {
+  const s = structuredClone(state);
+  const p = byId(s, actor);
+  if (!p) fail('You are not in this room.');
+  if (p.left) fail('You have left this game.');
+  dispatch(s, actor, action, rng, now);
   return s;
 }
 
 // ---------- views ----------
+// Everything here is visible to every device. Hidden card values never leave the host.
 export function publicView(s) {
   const v = s.vote;
+  const active = s.phase !== 'lobby' ? activePlayers(s).length : s.players.length;
   return {
     code: s.code,
     game: s.game,
     phase: s.phase,
     round: s.round,
     rounds: ROUNDS,
-    places: s.places,
-    plan: s.plan,
+    places: s.places || s.settings.survivors,
+    plan: s.plan || [0, 0, 0, 0, 0],
     settings: s.settings,
     hostId: s.hostId,
+    stats: {
+      total: s.players.filter((p) => !p.left || s.phase !== 'lobby').length,
+      active,
+      exiled: s.phase !== 'lobby' ? s.players.filter((p) => p.exiled).length : 0,
+      toExile: s.phase !== 'lobby' ? Math.max(0, active - s.places) : 0,
+    },
     players: s.players.map((p) => ({
       id: p.id,
       name: p.name,
-      connected: p.connected,
+      bot: !!p.bot,
+      voice: !!p.voice && !p.left,
+      muted: !!p.muted,
+      connected: p.bot ? true : p.connected,
       exiled: p.exiled,
       left: p.left,
       exiledRound: p.exiledRound,
@@ -904,18 +1084,22 @@ export function publicView(s) {
         type: c.type,
         revealed: c.revealed,
         discarded: c.discarded,
+        round: c.round ?? null,
         value: c.revealed ? c.value : null,
       })),
       hiddenSpecials: (p.specials || []).filter((x) => !x.used && !x.revealed).length,
-      specials: (p.specials || []).filter((x) => x.revealed).map(({ uid, title, description, effect, used }) => ({ uid, title, description, effect, used })),
+      specials: (p.specials || []).filter((x) => x.revealed).map(({ uid: id, title, description, effect, used }) => ({ uid: id, title, description, effect, used })),
     })),
     catastrophe: s.catastrophe || null,
+    conditions: s.conditions || null,
     bunker: (s.bunker || []).map((b, idx) => (b.revealed ? { ...b, idx } : { idx, revealed: false, status: b.status })),
-    threats: s.phase === 'final' || s.phase === 'finalVote' || s.phase === 'over' ? s.threats : [],
+    threats: ['final', 'finalVote', 'over'].includes(s.phase) ? s.threats : [],
     outside: s.outside || [],
-    turn: s.turn ? { order: s.turn.order, index: s.turn.index, revealed: s.turn.revealed, current: currentTurnId(s) } : null,
+    opened: s.opened || null,
+    turn: s.turn ? { order: s.turn.order, index: s.turn.index, current: currentSpeaker(s) } : null,
+    ready: s.ready || [],
     forcedType: s.forcedType || null,
-    silence: s.silenceRound != null && s.silenceRound === s.round && s.phase !== 'final' && s.phase !== 'over',
+    silence: s.silenceRound != null && s.silenceRound === s.round && !['final', 'finalVote', 'over'].includes(s.phase),
     vote: v
       ? {
           kind: v.kind,
@@ -936,8 +1120,7 @@ export function publicView(s) {
     timer: s.timer || null,
     friends: s.friends || [],
     obligations: s.obligations || [],
-    needed: s.phase && s.places ? remainingExiles(s) : 0,
-    exilesThisRound: s.exilesThisRound || 0,
+    needed: s.places && s.phase !== 'lobby' ? remainingExiles(s) : 0,
     final: s.final
       ? {
           cast: Object.keys(s.final.ballots),
@@ -946,20 +1129,23 @@ export function publicView(s) {
           ballots: s.final.result ? s.final.ballots : null,
         }
       : null,
-    log: s.log.slice(-80),
+    event: s.event || null,
+    reactions: s.reactions || [],
   };
 }
 
 export function privateView(s, id) {
   const p = byId(s, id);
   if (!p) return null;
+  const canOpen = s.phase === 'reveal' && !p.exiled && !s.opened?.includes(id);
   return {
     id,
     cards: p.cards,
     specials: p.specials,
     myBallot: s.vote ? s.vote.ballots[id] ?? null : null,
-    allowed: s.vote && s.vote.stage === 'collect' && s.vote.voters.includes(id) ? allowedTargets(s, id) : [],
+    allowed: s.vote && s.vote.stage === 'collect' && s.vote.voters.includes(id) && !(id in s.vote.ballots) ? allowedTargets(s, id) : [],
     myFinal: s.final ? s.final.ballots[id] ?? null : null,
-    required: s.phase === 'reveal' && currentTurnId(s) === id ? requiredType(s, p) : null,
+    canOpen,
+    required: canOpen ? requiredType(s, p) : null,
   };
 }

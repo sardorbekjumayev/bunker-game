@@ -2,46 +2,43 @@ export default function Rules() {
   return (
     <div className="rules">
       <p>
-        A catastrophe has struck. There is a bunker nearby — but it only has room for <b>half</b> of the group. Over five rounds
-        you reveal who you are, argue, and vote out the people the bunker can do without. Your goal: get inside, and make sure the
-        group inside can actually survive.
+        A disaster has struck. The bunker nearby has room for only some of you. The room creator decides how many places there are.
+        Over five rounds you show who you are, argue, and vote out the people the bunker can do without.
       </p>
       <h4>Your character</h4>
       <p>
-        Everyone secretly gets six character cards — <b>Profession, Biology</b> (sex, age, orientation), <b>Health, Hobby, Baggage</b>{' '}
-        and a <b>Fact</b> about you — plus one <b>Special card</b> that can bend the rules once. Only you see your hidden cards.
+        Everyone secretly gets six cards: Profession, Biology (sex and age), Health, Hobby, Baggage and a Fact, plus one Special
+        card that bends the rules once. Only you see your hidden cards. Once you open a card, everyone sees it.
       </p>
-      <h4>A round</h4>
+      <h4>A round runs by itself</h4>
       <ol>
-        <li>A new card of the bunker is revealed (5 in total — one per round).</li>
         <li>
-          Players take turns. On your turn reveal <b>one</b> of your cards and argue why you are useful (≈30 s). In round 1 everyone
-          must reveal their <b>Profession</b>.
+          Card opening: everyone opens one card at the same time. In round 1 it must be your Profession. If the timer runs out, a
+          random card opens for you.
         </li>
-        <li>Open discussion (≈1 min): question others, defend yourself.</li>
+        <li>Introductions: one by one, each player has a short turn to explain why the bunker needs them.</li>
+        <li>Discussion: everyone talks. When all players still in the race press Ready, the discussion ends early.</li>
         <li>
-          <b>Vote</b> — from round 2 on, according to the schedule shown in the header. The player with the most votes is exiled and
-          all their cards are revealed. Exiled players stay in the game: they keep talking, the most recently exiled player still
-          votes, and they can play exile-only special cards.
+          Voting: from the round shown in the lobby on, everyone still in the race votes once against another player. A vote cannot be
+          changed. The player with the most votes is eliminated and all their cards open.
         </li>
       </ol>
       <h4>Ties</h4>
-      <p>Tied players each get a final word, then everyone re-votes between them. If it is still a tie, fate decides by lot.</p>
-      <h4>Special cards</h4>
       <p>
-        Play your special card at the right moment — some only during a vote, some only once you are exiled. "Protect…" cards are
-        passive: they trigger on their own and force you to vote against yourself next time.
+        If the first vote ends in a tie, each tied player gets a short defence and everyone re-votes between them. If the re-vote is
+        a tie too, or if nobody voted, the exile is drawn by lot.
       </p>
-      <h4>Final</h4>
+      <h4>Eliminated players</h4>
+      <p>They stay in the room, keep talking, can play exile-only special cards, and the most recently eliminated player votes once more.</p>
+      <h4>The end</h4>
       <p>
-        After round 5 the doors close. All cards of the survivors are revealed, together with the <b>threats</b> (usually 2) that
-        will hit the bunker. Discuss whether the group inside can handle them. Then <b>everyone</b>, including the exiles, votes:
-        do they survive? A majority (or a tie) means the bunker group survives.
+        When only as many players are left as the bunker has places, or after round 5, the doors close. All remaining cards and the
+        threats are revealed. Everyone, the eliminated players too, votes whether the group inside will survive.
       </p>
-      <h4>The host</h4>
+      <h4>The room creator</h4>
       <p>
-        The person who opens the room is the host: their device runs the game, so keep that phone/tab open and the screen on. The
-        host moves the game to the next step, can skip slow players and close a vote early.
+        The creator sets the room up and starts the game. After that nobody controls the pace: every timer runs on the creator's
+        device and moves the game forward for everyone, so keep that device open with the screen on.
       </p>
     </div>
   );

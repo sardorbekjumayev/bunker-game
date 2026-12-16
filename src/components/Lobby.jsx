@@ -1,19 +1,24 @@
 import { useState } from 'react';
-import { MIN_PLAYERS, MAX_PLAYERS, placesFor, exilePlan } from '../game/engine.js';
-import { Badge, Modal } from './ui.jsx';
+import { Bot, Crown, Play, Share2, UserX } from 'lucide-react';
+import { MIN_PLAYERS, exilePlan, paceOf } from '../game/engine.js';
+import { Avatar, Modal } from './ui.jsx';
 import Rules from './Rules.jsx';
+import RoomSettings from './RoomSettings.jsx';
+import TopBar from './TopBar.jsx';
 
 function shareUrl(code) {
   return `${window.location.origin}${window.location.pathname}?room=${code}`;
 }
 
-export default function Lobby({ room, toast }) {
-  const { pub, isHost, send, session } = room;
+export default function Lobby({ room, toast, theme, cycleTheme }) {
+  const { pub, isHost, send, session, status } = room;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [rules, setRules] = useState(false);
+  const st = pub.settings;
   const players = pub.players;
   const n = players.length;
-  const plan = exilePlan(n);
+  const plan = exilePlan(n, st.survivors);
+  const tooFew = n < Math.max(MIN_PLAYERS, st.survivors + 1);
 
   const copy = async (text, what) => {
     try {
@@ -33,122 +38,128 @@ export default function Lobby({ room, toast }) {
         /* cancelled */
       }
     }
-    copy(url, 'Link');
+    copy(url, 'Invite link');
   };
 
-  const set = (k, v) => send({ type: 'settings', settings: { [k]: v } });
-
   return (
-    <div className="lobby">
-      <div className="lobby-code-card">
-        <span className="eyebrow">Room code</span>
-        <button className="room-code" onClick={() => copy(pub.code, 'Code')} title="Copy code">
-          {pub.code.split('').map((ch, i) => (
-            <span key={i}>{ch}</span>
-          ))}
-        </button>
-        <p className="muted">Friends open this site, tap “Join with a code” and type it in.</p>
-        <div className="row-gap">
-          <button className="btn" onClick={share}>
-            Share invite link
-          </button>
-          <button className="btn btn-ghost" onClick={() => setRules(true)}>
-            How to play
-          </button>
-        </div>
+    <div className="game lobby">
+      <div className="sticky-top">
+        <TopBar
+          pub={pub}
+          status={status}
+          theme={theme}
+          cycleTheme={cycleTheme}
+          isHost={isHost}
+          inGame={false}
+          onRules={() => setRules(true)}
+          onLeave={() => setConfirmLeave(true)}
+          onCopy={() => copy(pub.code, 'Room code')}
+        />
       </div>
+      <main className="board">
+        <div className="board-main">
+          <section className="panel lobby-code">
+            <h1 className="lobby-title">{st.roomName || 'Waiting room'}</h1>
+            <button className="room-code" onClick={() => copy(pub.code, 'Room code')} title="Copy code" aria-label={`Room code ${pub.code}. Copy`}>
+              {pub.code.split('').map((ch, i) => (
+                <span key={i}>{ch}</span>
+              ))}
+            </button>
+            <p className="muted small">Friends open this site, tap Join with a code and type it in.</p>
+            <button className="btn" onClick={share}>
+              <Share2 size={16} /> Share invite link
+            </button>
+            <div className="lobby-facts">
+              <span>
+                <b>{st.survivors}</b> {st.survivors === 1 ? 'place' : 'places'} in the bunker
+              </span>
+              <span>
+                <b>{n}</b>/{st.maxPlayers} joined
+              </span>
+              <span className="cap">{paceOf(st)} pace</span>
+            </div>
+          </section>
 
-      <div className="panel">
-        <div className="panel-head">
-          <h3>
-            Survivors <span className="muted">({n}/{MAX_PLAYERS})</span>
-          </h3>
-          {n >= 2 && (
-            <span className="muted small">
-              Bunker places: <b className="accent">{placesFor(n)}</b>
-            </span>
+          {isHost ? (
+            <section className="panel">
+              <header className="panel-head">
+                <h2>Room settings</h2>
+              </header>
+              <RoomSettings value={st} playerCount={n} onChange={(patch) => send({ type: 'settings', settings: patch })} />
+              {tooFew && (
+                <p className="form-hint">
+                  {st.survivors + 1 > n
+                    ? `The bunker has ${st.survivors} ${st.survivors === 1 ? 'place' : 'places'}, so at least ${st.survivors + 1} players are needed. Invite more, add bots or lower the places.`
+                    : `At least ${MIN_PLAYERS} players are needed.`}
+                </p>
+              )}
+              <button className="btn btn-gold btn-lg btn-block" disabled={tooFew} onClick={() => send({ type: 'start' })}>
+                <Play size={18} /> Start the game with {n} players
+              </button>
+              {!tooFew && plan.some(Boolean) && (
+                <p className="muted small center">
+                  Votes in rounds {plan.map((x, i) => (x ? i + 1 : null)).filter(Boolean).join(', ')}. {n - st.survivors} will be eliminated.
+                </p>
+              )}
+            </section>
+          ) : (
+            <section className="panel waiting">
+              <div className="pulse" />
+              <p>Waiting for the room creator to start the game.</p>
+            </section>
           )}
         </div>
-        <ul className="lobby-list">
-          {players.map((p) => (
-            <li key={p.id}>
-              <span className={`dot ${p.connected ? 'on' : ''}`} />
-              <span className="grow">
-                {p.name}
-                {p.id === session.playerId && <span className="muted"> (you)</span>}
+
+        <aside className="board-side">
+          <section className="panel players">
+            <header className="panel-head">
+              <h2>Players</h2>
+              <span className="muted small">
+                {n}/{st.maxPlayers}
               </span>
-              {p.id === pub.hostId && <Badge kind="badge-accent">Host</Badge>}
-              {isHost && p.id !== pub.hostId && (
-                <button className="btn btn-xs btn-ghost" onClick={() => send({ type: 'kick', target: p.id })}>
-                  Remove
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {n >= 2 && (
-          <p className="muted small">
-            Vote schedule: {plan.map((x, i) => `R${i + 1}: ${x}`).join(' · ')} exile(s)
-          </p>
-        )}
-      </div>
-
-      {isHost ? (
-        <div className="panel">
-          <div className="panel-head">
-            <h3>Settings</h3>
-          </div>
-          <div className="settings">
-            <label>
-              <span>Speech per turn</span>
-              <select value={pub.settings.speechSec} onChange={(e) => set('speechSec', +e.target.value)}>
-                {[0, 20, 30, 45, 60, 90].map((v) => (
-                  <option key={v} value={v}>
-                    {v ? `${v} s` : 'No timer'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Discussion</span>
-              <select value={pub.settings.discussSec} onChange={(e) => set('discussSec', +e.target.value)}>
-                {[0, 30, 60, 90, 120, 180].map((v) => (
-                  <option key={v} value={v}>
-                    {v ? `${v} s` : 'No timer'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Final discussion</span>
-              <select value={pub.settings.finalSec} onChange={(e) => set('finalSec', +e.target.value)}>
-                {[0, 60, 120, 180, 300].map((v) => (
-                  <option key={v} value={v}>
-                    {v ? `${v / 60} min` : 'No timer'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={pub.settings.lastExiledVotes} onChange={(e) => set('lastExiledVotes', e.target.checked)} />
-              <span>The most recently exiled player still votes</span>
-            </label>
-          </div>
-          <button className="btn btn-primary btn-lg btn-block" disabled={n < MIN_PLAYERS} onClick={() => send({ type: 'start' })}>
-            {n < MIN_PLAYERS ? `Waiting for players (min ${MIN_PLAYERS})` : `Start the game · ${n} players`}
-          </button>
-          {n < 4 && n >= MIN_PLAYERS && <p className="muted small center">Best with 6–12 players, but you can start now.</p>}
-        </div>
-      ) : (
-        <div className="panel waiting">
-          <div className="pulse" />
-          <p>Waiting for the host to start the game…</p>
-        </div>
-      )}
-
-      <button className="btn btn-ghost btn-danger-text" onClick={() => setConfirmLeave(true)}>
-        {isHost ? 'Close room' : 'Leave room'}
-      </button>
+            </header>
+            <ul className="plist">
+              {players.map((p) => (
+                <li key={p.id} className={`prow ${p.id === session.playerId ? 'prow-me' : ''}`}>
+                  <div className="prow-av">
+                    <Avatar name={p.name} bot={p.bot} size={36} />
+                  </div>
+                  <div className="prow-main">
+                    <div className="prow-top">
+                      <span className="prow-name">{p.name}</span>
+                      {p.id === session.playerId && <span className="tag tag-me">You</span>}
+                      {p.bot && (
+                        <span className="tag">
+                          <Bot size={12} /> Bot
+                        </span>
+                      )}
+                      {p.id === pub.hostId && (
+                        <span className="tag" title="Room creator">
+                          <Crown size={12} /> Creator
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="prow-side">
+                    {isHost && p.id !== pub.hostId ? (
+                      <button className="icon-btn" onClick={() => send({ type: 'kick', target: p.id })} aria-label={`Remove ${p.name}`} title="Remove">
+                        <UserX size={16} />
+                      </button>
+                    ) : (
+                      <span className={`dot ${p.connected ? 'on' : ''}`} title={p.connected ? 'Online' : 'Offline'} />
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {isHost && n < st.maxPlayers && (
+              <button className="btn btn-ghost btn-block" onClick={() => send({ type: 'addBot' })}>
+                <Bot size={16} /> Add a bot
+              </button>
+            )}
+          </section>
+        </aside>
+      </main>
 
       {confirmLeave && (
         <Modal
@@ -160,7 +171,7 @@ export default function Lobby({ room, toast }) {
                 Cancel
               </button>
               <button className="btn btn-danger" onClick={room.leave}>
-                {isHost ? 'Close room' : 'Leave'}
+                {isHost ? 'Close the room' : 'Leave'}
               </button>
             </>
           }

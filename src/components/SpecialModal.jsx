@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EXILE_ONLY_EFFECTS, PASSIVE_EFFECTS, TYPES, VOTE_EFFECTS } from '../game/engine.js';
-import { Modal, TYPE_ICON, typeLabel } from './ui.jsx';
+import { Modal, TypeIcon, typeLabel } from './ui.jsx';
 
 export function canPlay(sp, pub, meP) {
   if (sp.used) return { ok: false, reason: 'Already used' };
@@ -102,14 +102,14 @@ export default function SpecialModal({ sp, pub, myId, onPlay, onClose }) {
 
   return (
     <Modal
-      title={`★ ${sp.title}`}
+      title={sp.title}
       onClose={onClose}
       actions={
         <>
           <button className="btn btn-ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn-primary" disabled={!ready} onClick={() => onPlay({ type: 'special', uid: sp.uid, ...payload() })}>
+          <button className="btn btn-gold" disabled={!ready} onClick={() => onPlay({ type: 'special', uid: sp.uid, ...payload() })}>
             Play card
           </button>
         </>
@@ -135,7 +135,7 @@ export default function SpecialModal({ sp, pub, myId, onPlay, onClose }) {
         {kind === 'type' &&
           options.map((t) => (
             <button key={t} className={`choice ${choice === t ? 'on' : ''}`} onClick={() => setChoice(t)}>
-              {TYPE_ICON[t]} {typeLabel(t)}
+              <TypeIcon type={t} size={14} /> {typeLabel(t)}
             </button>
           ))}
         {kind === 'side' &&

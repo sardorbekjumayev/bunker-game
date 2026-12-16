@@ -16,17 +16,21 @@ Ma'lumotlar bazasi (MySQL) va server **yo'q** — Vercel yoki Netlify'ga oddiy s
 
 ## O'yin qoidalari (qisqa)
 
-1. Har kimga 6 ta yashirin karta: Profession, Biology, Health, Hobby, Baggage, Fact + 1 ta Special card.
-2. Katastrofa e'lon qilinadi. Bunkerda o'yinchilarning **yarmiga** joy bor. 5 ta bunker kartasi har raundda bittadan ochiladi.
-3. Har raundda navbat bilan har kim 1 ta kartasini ochadi va ~30 soniya o'zini himoya qiladi (1-raundda — **Profession** majburiy),
-   keyin umumiy muhokama.
-4. 2-raunddan boshlab jadval bo'yicha ovoz berish: eng ko'p ovoz olgan haydaladi. Teng bo'lsa — har biri oxirgi so'zni aytadi,
-   qayta ovoz; yana teng bo'lsa — qur'a.
-5. Haydalganlar o'yinda qoladi: gapiradi, oxirgi haydalgan keyingi ovozda qatnashadi, "exile" kartalarini o'ynaydi.
-6. 5-raunddan keyin eshik yopiladi: bunkerdagilar kartalari to'liq ochiladi va **tahdidlar** (odatda 2 ta) chiqadi.
-   Hamma (haydalganlar ham) "bu guruh omon qoladimi?" deb ovoz beradi.
+1. **Xona ochuvchi** xona nomini, maksimal o'yinchilar sonini, **bunkerdagi joylar sonini** (nechta odam omon qoladi)
+   va o'yin tempini (Fast / Standard / Relaxed yoki alohida taymerlar) tanlaydi. Lobbida bot qo'shish mumkin.
+2. Har kimga 6 ta yashirin karta: Profession, Biology, Health, Hobby, Baggage, Fact + 1 ta Special card.
+   Yashirin kartani faqat egasi ko'radi; ochilgan karta hammaga ko'rinadi.
+3. Har raund **o'zi yuradi** — hech kim "keyingi" tugmasini bosmaydi:
+   - **Card opening** — hamma bir vaqtda o'z kartasidan bittasini ochadi (1-raundda Profession). Vaqt tugasa, tasodifiy karta ochiladi.
+   - **Introductions** — navbat bilan har kimga o'zini himoya qilish uchun vaqt.
+   - **Discussion** — umumiy muhokama; hamma "Ready" bossa, erta tugaydi.
+   - **Voting** — har kim bir marta ovoz beradi (o'zgartirib bo'lmaydi). Eng ko'p ovoz olgan chiqib ketadi.
+4. Teng bo'lsa: teng kelganlar qisqa himoya qiladi → qayta ovoz; yana teng bo'lsa (yoki hech kim ovoz bermasa) — qur'a.
+5. Bunkerda joylar soniga teng odam qolganda (yoki 5-raunddan keyin) eshik yopiladi: tahdidlar ochiladi va hamma
+   "bu guruh omon qoladimi?" deb ovoz beradi. Natijada kim omon qolgani va kim chiqib ketgani ko'rsatiladi.
 
-Barcha 22 ta special karta avtomatik ishlaydi (Plan B, Kompromat, Loud voice, Protect… va h.k.).
+Barcha taymerlar host qurilmasida ishlaydi (u "server" vazifasini bajaradi), muddat holat ichida saqlanadi —
+sahifa yangilansa ham taymer qaytadan boshlanmaydi. Ovozli chat (WebRTC) va emoji reaksiyalar bor.
 
 ## Lokal ishga tushirish
 
@@ -66,7 +70,7 @@ CLI orqali: `npm i -g vercel && vercel --prod`
 src/data/cards.en.json   kartalar (cards.json'ning inglizcha 1:1 tarjimasi)
 src/data/cards.ru.json   asl ruscha kartalar
 src/game/engine.js       o'yin qoidalari (faqat host qurilmasida bajariladi)
-src/net/                 relay, shifrlash, host va o'yinchi ulanishi, localStorage
-src/components/          ekranlar: Home, Lobby, Game, ActionPanel, MyHand, PlayerBoard, BunkerPanel
+src/net/                 relay, shifrlash, host (o'yin soati), o'yinchi ulanishi, ovozli chat, localStorage
+src/components/          ekranlar: Home, Lobby, Game (TopBar, PhaseHeader, Scenario, ActionCard, MyCards, PlayerList)
 tests/engine.test.js     to'liq o'yinlar va special kartalar testlari
 ```

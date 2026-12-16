@@ -14,6 +14,10 @@ export function useRoom(toast) {
   const [notice, setNotice] = useState(null); // { title, message } shown after we drop out of a game
   const [busy, setBusy] = useState(false);
   const roomRef = useRef(null);
+  const signalFns = useRef(new Set());
+  const emitSignal = useCallback((sig) => {
+    for (const fn of signalFns.current) fn(sig);
+  }, []);
 
   const end = useCallback((title, message) => {
     roomRef.current?.stop();
@@ -49,6 +53,7 @@ export function useRoom(toast) {
           if (cancelled) return room.stop();
           roomRef.current = room;
           room.subscribe(setView);
+          room.onSignal(emitSignal);
           setView(room.views());
           setStatus('online');
         } else {
@@ -64,7 +69,8 @@ export function useRoom(toast) {
               offset: setOffset,
               hostSeen: setHostSeen,
               event: (e) => {
-                if (e.type === 'error') toast(e.message, 'error');
+                if (e.type === 'signal') emitSignal({ from: e.from, data: e.data });
+                else if (e.type === 'error') toast(e.message, 'error');
                 else if (e.type === 'rejected') end('Could not join', e.message);
                 else if (e.type === 'notfound') end('Room not found', `There is no open room with the code ${session.code}. Check the code and try again.`);
                 else if (e.type === 'closed') end('Room closed', 'The host has closed this room.');
@@ -89,12 +95,12 @@ export function useRoom(toast) {
     return () => {
       cancelled = true;
     };
-  }, [session, end, toast]);
+  }, [session, end, toast, emitSignal]);
 
   useEffect(() => () => roomRef.current?.stop(), []);
 
   const create = useCallback(
-    async (name) => {
+    async (name, settings) => {
       if (session) return toast('You are already in a game. Leave it first.', 'error');
       setBusy(true);
       try {
@@ -102,9 +108,10 @@ export function useRoom(toast) {
         const keys = await generateKeys();
         const hostId = randomId();
         setStatus('connecting');
-        const room = await HostRoom.create({ name, hostId, keys, onStatus: setStatus });
+        const room = await HostRoom.create({ name, hostId, keys, settings, onStatus: setStatus });
         roomRef.current = room;
         room.subscribe(setView);
+        room.onSignal(emitSignal);
         setView(room.views());
         const s = { code: room.code, playerId: hostId, role: 'host', name, keys };
         saveSession(s);
@@ -117,7 +124,7 @@ export function useRoom(toast) {
         setBusy(false);
       }
     },
-    [session, toast],
+    [session, toast, emitSignal],
   );
 
   const join = useCallback(
@@ -157,6 +164,18 @@ export function useRoom(toast) {
     [toast],
   );
 
+  // Voice-chat signalling: always relayed through the host.
+  const sendSignal = useCallback((to, data) => {
+    const room = roomRef.current;
+    if (!room) return;
+    if (room instanceof HostRoom) room.sendSignal(to, data);
+    else room.send({ type: 'signal', to, data }).catch(() => {});
+  }, []);
+  const onSignal = useCallback((fn) => {
+    signalFns.current.add(fn);
+    return () => signalFns.current.delete(fn);
+  }, []);
+
   const leave = useCallback(async () => {
     const room = roomRef.current;
     try {
@@ -183,5 +202,7 @@ export function useRoom(toast) {
     join,
     send,
     leave,
+    sendSignal,
+    onSignal,
   };
 }
