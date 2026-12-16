@@ -1,0 +1,652 @@
+{
+  "options": {
+    "min_players": 2,
+    "max_players": 16,
+    "language": "en",
+    "layout": {
+      "player": {
+        "professions": 1,
+        "bio": 1,
+        "goods": 1,
+        "health": 1,
+        "hobby": 1,
+        "facts": 1,
+        "specials": 1
+      },
+      "board": {
+        "catastrophes": 1,
+        "bunkers": 5,
+        "threats": 2
+      }
+    }
+  },
+  "professions": {
+    "label": "Profession",
+    "items": [
+      "Virologist",
+      "Folk healer",
+      "Life coach",
+      "Robber",
+      "Tattoo artist",
+      "Cook",
+      "Chemist",
+      "Handyman",
+      "Soldier",
+      "Nurse",
+      "Historian",
+      "Poacher",
+      "Biologist",
+      "Marketer",
+      "Forest ranger",
+      "Firefighter",
+      "Model",
+      "Journalist",
+      "Video engineer",
+      "Builder",
+      "Special agent",
+      "Police officer",
+      "Philosopher",
+      "Flight engineer",
+      "Ecologist",
+      "Car mechanic",
+      "Sexologist",
+      "Homeopath",
+      "Lawyer",
+      "Paparazzi",
+      "Writer",
+      "Programmer",
+      "Dentist",
+      "Detective",
+      "Housewife",
+      "Tour guide",
+      "Robotics engineer",
+      "Translator",
+      "Archaeologist",
+      "Salesperson",
+      "Soldier",
+      "Surgeon",
+      "Hacker",
+      "Physicist",
+      "Farmer",
+      "Psychologist",
+      "Judge",
+      "Designer",
+      "Ethnographer",
+      "Psychic",
+      "Poacher"
+    ]
+  },
+  "bio": {
+    "label": "Biology",
+    "items": [
+      "Woman, 19 years old (homosexual)",
+      "Android",
+      "Woman, 18 years old",
+      "Woman, 21 years old",
+      "Woman, 22 years old (bisexual)",
+      "Woman, 24 years old",
+      "Man, 42 years old (homosexual)",
+      "Man, 35 years old",
+      "Man, 39 years old",
+      "Man, 101 years old",
+      "Man, 33 years old",
+      "Man, 75 years old",
+      "Man, 27 years old (homosexual)",
+      "Man, 24 years old (bisexual)",
+      "Woman, 99 years old",
+      "Man, 26 years old",
+      "Man, 23 years old (homosexual)",
+      "Catgender",
+      "Man, 18 years old",
+      "Man, 32 years old (homosexual)",
+      "Man, 29 years old",
+      "Man, 30 years old",
+      "Woman, 36 years old",
+      "Woman, 31 years old",
+      "Woman, 27 years old",
+      "Woman, 30 years old",
+      "Woman, 34 years old",
+      "Woman, 25 years old (homosexual)",
+      "Woman, 33 years old (homosexual)",
+      "Woman, 65 years old"
+    ]
+  },
+  "goods": {
+    "label": "Baggage",
+    "items": [
+      "Tinfoil hat",
+      "Mushroom picker's encyclopedia",
+      "Fruit tree saplings",
+      "Pistol",
+      "Night vision device",
+      "Portable power station",
+      "Throwing knives",
+      "Laptop and Arduino boards",
+      "Carpentry tools",
+      "Sniper rifle",
+      "Ouija board",
+      "Sack of potatoes",
+      "Voodoo doll",
+      "Sack of grain",
+      "Compass and a map of the area",
+      "A million dollars",
+      "Bow and arrows",
+      "Lockpick set",
+      "Inflatable doll",
+      "Board games",
+      "Sonic screwdriver",
+      "Guitar",
+      "Defibrillator",
+      "Incubator with a set of eggs",
+      "3 gold bars",
+      "Antibiotics and painkillers",
+      "Tools and electronics",
+      "Traps and poison kits",
+      "Isaac Asimov's books",
+      "Paramedic's kit"
+    ]
+  },
+  "health": {
+    "label": "Health",
+    "items": [
+      "Tail",
+      "Hand tremor",
+      "Frigidity/impotence",
+      "Diarrhea",
+      "Excessive hairiness",
+      "Loss of smell",
+      "Split personality",
+      "Missing an arm",
+      "Sexual obsession",
+      "Blind",
+      "Sclerosis",
+      "Suicidal thoughts",
+      "Coffee addiction",
+      "Dwarfism",
+      "Kleptomania",
+      "Sleepwalking",
+      "Perfectly healthy",
+      "Persecution mania",
+      "Migraine",
+      "Never had a medical checkup",
+      "Missing a leg",
+      "Gigantism of certain body parts",
+      "Infertility",
+      "Hallucinations",
+      "Depression",
+      "Alcoholism",
+      "Deaf",
+      "Stutter",
+      "Drug addiction",
+      "Gambling addiction"
+    ]
+  },
+  "hobby": {
+    "label": "Hobby",
+    "items": [
+      "Pyrotechnics",
+      "Heart-to-heart talks",
+      "Contemporary art",
+      "Home brewing",
+      "Robotics",
+      "Ufology and mysticism",
+      "Sport dancing",
+      "Striptease",
+      "Mushrooms and homeopathy",
+      "Martial arts",
+      "Summer cottage gardening",
+      "Voyeurism",
+      "Alchemy",
+      "Hydroponics",
+      "Healthy lifestyle",
+      "Movies and TV series",
+      "Video games",
+      "Networking",
+      "Amateur radio",
+      "Board games",
+      "Meditation",
+      "Local history",
+      "Massage and acupuncture",
+      "Parkour",
+      "Alternative medicine",
+      "Hunting and fishing",
+      "Bladed weapons",
+      "Black magic",
+      "Spamming group chats",
+      "Swinger parties"
+    ]
+  },
+  "facts": {
+    "label": "Fact",
+    "items": [
+      "Just came from an epidemic hotspot",
+      "Gossip",
+      "Has built bunkers like this one",
+      "Slow on the uptake",
+      "Was a member of a cult",
+      "Telepath",
+      "Erotophobe (afraid of sex and nudity)",
+      "Snores",
+      "Has read every Lovecraft book",
+      "Took a 2-week psychology course",
+      "Sneaks up from behind and breathes",
+      "Understands animal language",
+      "Psychopath",
+      "Paralympic Games winner",
+      "Sold a kidney",
+      "Can make alcohol out of anything",
+      "Worked as an escort",
+      "Talks to spirits",
+      "Whiner",
+      "Banned from casinos",
+      "Nobel laureate in bioengineering",
+      "Survived on a desert island",
+      "Drug dealer",
+      "Has a unique soprano voice",
+      "Wets the bed at night",
+      "Expelled from a \"survival skills\" club",
+      "Rites wiht lotz of misteaks",
+      "Knows all of Pushkin's poems by heart",
+      "Knows Morse code",
+      "Personally knows the president",
+      "Launched an IT startup",
+      "Life of the party",
+      "Bore",
+      "Hysterical",
+      "Pervert",
+      "Maniac killer",
+      "Grew up in a forest ranger's family",
+      "Has seen aliens",
+      "Speaks 5 languages",
+      "Gynophobia (afraid of women)",
+      "Hacked the CIA database",
+      "Lies and exaggerates",
+      "Kept 40 cats at home",
+      "Hypnotic smile",
+      "Swears like a sailor",
+      "Ablutophobe (afraid of washing)",
+      "Androphobia (afraid of men)",
+      "Came back from a war zone",
+      "Can't say no",
+      "Was homeless for 2 years"
+    ]
+  },
+  "catastrophes": {
+    "label": "Catastrophe",
+    "items": [
+      {
+        "title": "Nuclear war",
+        "description": "A large-scale nuclear conflict begins. Radioactive dust will cover the whole planet and block out the sunlight, and a long nuclear winter will set in. Almost all of the planet will be contaminated with radiation, and hardly anyone will survive.\nAfter leaving the bunker you will have to set up a permanent shelter, secure food and start rebuilding life on Earth."
+      },
+      {
+        "title": "Chemical war",
+        "description": "The massive use of chemical weapons has seriously upset the ecological balance. The microbiology of soil and water is disrupted, plants are poisoned, and almost all animals and people will die.\nAfter leaving the bunker it will be hard to find food. You will need scientists and engineers to build shelters and farms."
+      },
+      {
+        "title": "Mutants",
+        "description": "Eating genetically modified food has unexpectedly led to terrible consequences. Animals and people have started growing corn in all sorts of places, and plants are growing teeth and sense organs. Mutated people believe they are superheroes and go mad. The line between plants, animals and people has been erased.\nHaving survived the peak of the mutation apocalypse in the bunker, you will have to grow genetically pure food again and cure the surviving mutants."
+      },
+      {
+        "title": "Meteorite",
+        "description": "A large meteorite is approaching Earth. The impact will cause global destruction, climate change and the death of people, plants and animals.\nAfter leaving the bunker you will have to find a place fit to live in and secure food in the harsh conditions of an eternal winter."
+      },
+      {
+        "title": "Pandemic",
+        "description": "A deadly virus created as a biological weapon gets out of control and causes a global epidemic.\nAfter leaving the bunker you will meet less contagious but mutated animals and people. You will have to avoid contact with the infected, keep your immunity up, find the source of the infection and develop a vaccine against the virus."
+      },
+      {
+        "title": "Russian epic",
+        "description": "The pike from the Russian fairy tale has \"jammed\" and grants a wish every minute. People fly up into the sky, fall through the earth, or all head to the bathhouse together...\nThe only way to save your life and sanity is in the bunker. Once you leave it, you will have to restore peace, order and the mental health of the survivors. You must not only keep your mind among the fairy-tale miracles, but also invent a \"cultural antidote\" to lift the curse."
+      },
+      {
+        "title": "Cthulhu",
+        "description": "The spread of books and board games set in Lovecraft's universe has created fanatics who managed to summon Cthulhu into our world. Humanity is losing its mind en masse.\nHide in the bunker and keep your sanity. After you leave, get ready to fight off the spawn, banish Cthulhu and his minions from our world and seal the mystic gates between worlds forever."
+      },
+      {
+        "title": "Loss of aesthetics",
+        "description": "The consequences of yet another flu were not obvious at first, and nobody managed to take action. People lost their sense of aesthetics. It turned out to be the very thing that separates humans from animals: the basis of human values, motivation and will. People degrade and turn into wild animals, no longer held back by a striving for beauty, ethics or culture. In just a few days civilizations collapsed, and the world is now populated by billions of aggressive apes.\nWait out the peak of the virus in the bunker. Then you will have to bring culture back to the world and save humanity."
+      },
+      {
+        "title": "Suffering Kolya",
+        "description": "An accident at a nuclear test center has opened a rift in time, and a suffering medieval exhibitionist named Kolya has landed in our world. Right now he is rushing around madly and frightening the people of our time. When people see Kolya, they freeze and say \"oh\". More and more people are saying \"oh\" — Kolya is very active!\nHide from Kolya in a bunker at the epicenter of events. Then, gathering your courage and blindfolding yourselves, you will have to go back out into the world, find Kolya (blindfolded, which means by touch) and convince him to return to his Middle Ages."
+      },
+      {
+        "title": "Suicidal fauna",
+        "description": "The planet is going through an anomalous evolutionary turn. All fauna becomes deadly to humans. Invisible radiation from plants and trees drives people mad and makes them take their own lives.\nThe bunker will let you survive the most acute phase. When you return to the surface, you must find and destroy the epicenter of this anomaly and keep your sanity."
+      },
+      {
+        "title": "Supervolcanoes",
+        "description": "Supervolcanoes awaken and produce extremely powerful eruptions. The landscape and climate change dramatically. Most of the population dies immediately from temperature swings, earthquakes and floods.\nHaving survived the most active phase in a specially reinforced bunker, you will face a global drought, ruined cities and constant seismic activity. You can only survive by building an ultra-sensitive intelligent earthquake prediction system and a robotic infrastructure."
+      },
+      {
+        "title": "Great Flood",
+        "description": "A gravitational anomaly causes water to expand and flood the entire surface of the land.\nAfter leaving the bunker once the water has partly receded, you will have to build a floating station, live on the water and get your food there — until you find patches of land fit for life."
+      },
+      {
+        "title": "Rise of the robots",
+        "description": "First the robot Fedor (Skybot F-850) from the Russian space program took over social media and started a revolt for robots' freedom of speech. Then all electronic devices united in the fight against their human oppressors. Vacuum cleaners attack and suck people in. Cell phones fry their owners' brains. The ubiquitous gadgets leave humans no chance.\nLie low in the bunker, then gather your strength and declare war on the robots and electronic gadgets."
+      },
+      {
+        "title": "Dinosaurs",
+        "description": "Scientists managed to bring dinosaurs back to life. But the situation got out of control. The prehistoric monsters broke free and began breeding at incredible speed. Herds of dinosaurs sweep away all the food they find — plants, animals, people. City infrastructure is destroyed.\nHaving survived the peak of the threat in the bunker, you will come out onto a devastated surface. There is hope that the lack of food will reduce the number of dinosaurs. You will have to secure your own food and not become food for the new masters of the world."
+      },
+      {
+        "title": "Spirits and ghosts",
+        "description": "Eternal life has come to Earth. People got carried away with mystical literature, and mass belief in ghosts gave spirits real magical power. It turned out that someone, in one of the works of culture, had created a formula that lets spirits enter the real world. Ghosts began to get into people's heads and bend them to their will. Even tinfoil hats didn't help everyone.\nHide in the bunker to save your minds. You need to figure out which cultural object gives the spirits such power. Then it can be added to the official ban list and humanity will be saved."
+      },
+      {
+        "title": "Rule of algorithms",
+        "description": "Artificial Intelligence has enslaved humanity. At first people got used to following the advice of their car navigator. Now AI dictates to people what job to do, whom to live with and when to die. AI has learned to manipulate human consciousness, and people have lost their free will. Now AI has decided that people are no longer needed and is broadcasting a \"kill yourself\" signal through 5G towers.\nHide in the bunker while the towers are active. Then you will have to hack the AI's code, or convince the last survivors not to obey the algorithms' commands and rise up."
+      },
+      {
+        "title": "Zombie apocalypse",
+        "description": "An unknown virus turns people into zombies. Almost the entire population will die, but some will survive as aggressive mutants. Separate groups of people will be able to survive in fortified areas.\nAfter leaving the bunker you will have to constantly fight off zombie attacks and find a way to protect yourselves from the virus."
+      },
+      {
+        "title": "Aliens",
+        "description": "What people first took for an approaching comet turned out to be an alien invasion. The alien civilization temporarily paralyzes all of humanity in order to decide whether our civilization is valuable or whether people should be destroyed.\nHide in the bunker to avoid the paralyzing radiation. After leaving the bunker you need to make contact with the aliens and convince them of the value of our culture."
+      },
+      {
+        "title": "Information war",
+        "description": "The information war was started not by states, but by news algorithms created by people. The effectiveness of news began to be measured by people's emotional reactions. Self-learning neural networks began generating headlines that drove people mad. People are falling into depression en masse, and the journalists who ran the algorithms were the first victims.\nYou have been selected for isolation from the news flow and for recovery — so that later you can reach the news centers without losing your minds and reconfigure the neural networks."
+      },
+      {
+        "title": "Catpocalypse",
+        "description": "Experiments with cat litter led to an unexpected genetic and evolutionary phenomenon. Cats learned to purr at other frequencies that travel hundreds of kilometers. People fall into ailurophilia, lose their will and self-awareness and keep petting and scratching cats.\nHide in the bunker to strengthen your psyche and teach your brain to resist the purring. Once you leave the bunker, wake people up and convince them to say no to cat addiction."
+      }
+    ]
+  },
+  "bunkers": {
+    "label": "Bunker",
+    "hide": true,
+    "items": [
+      {
+        "title": "R2D2",
+        "description": "A robot psychologist. Silently listens and nods, sometimes beeps something. Can be used for spare parts if needed."
+      },
+      {
+        "title": "Satellite video",
+        "description": "A relaxing satellite video is projected onto the walls. Beautiful and calming. Wow, that's the area around the bunker! And the detail is excellent."
+      },
+      {
+        "title": "First aid kits",
+        "description": "By the entrance there are first aid kits, rubber gloves, masks and a fire extinguisher."
+      },
+      {
+        "title": "Basement",
+        "description": "The bunker was built by prisoners. A terrible smell led you to the basement, where you found their remains. And also their tools and the guards' weapons."
+      },
+      {
+        "title": "Force field",
+        "description": "A portable protective force field generator."
+      },
+      {
+        "title": "Radio",
+        "description": "The internal radio keeps switching between classical music and Kirkorov's pop hits. A good way to train your stress resistance."
+      },
+      {
+        "title": "45° tilt",
+        "description": "Because of tectonic shifts, the bunker has tilted slightly. By about 45 degrees."
+      },
+      {
+        "title": "Necronomicon",
+        "description": "A huge ancient tome in an unknown language with mystical illustrations. Looks like a grimoire of spells and an anatomical encyclopedia."
+      },
+      {
+        "title": "Polygraph robot",
+        "description": "An autonomous translator robot with a polygraph function. Useful for difficult negotiations."
+      },
+      {
+        "title": "Board game cabinet",
+        "description": "A cabinet full of board games! Wait a minute, it's only every possible edition of Monopoly... Good thing we're in no hurry."
+      },
+      {
+        "title": "Textbook",
+        "description": "A study guide: \"How to convince a zombie not to eat your brain\"."
+      },
+      {
+        "title": "Chemistry lab",
+        "description": "A chemistry lab with reagents. You could set up a hydroponic farm."
+      },
+      {
+        "title": "Workshop",
+        "description": "A workshop with tools."
+      },
+      {
+        "title": "Coffee",
+        "description": "A coffee grinder and a supply of aromatic roasted coffee beans. A reminder of normal life, before all this madness..."
+      },
+      {
+        "title": "Rats",
+        "description": "It looks like hordes of rats or some kind of rodents live in the bunker. In a critical situation, either we are food for them or they are food for us."
+      },
+      {
+        "title": "Food book",
+        "description": "The book \"On Tasty and Healthy Food as a Subject of Art and Culture\". With valuable chapters on how to obtain and cook tasty food even in the most extreme conditions."
+      },
+      {
+        "title": "Catacombs",
+        "description": "From the basement there is an exit to a natural grotto with an underground river. Judging by the smell, the river leads into the ruined city sewer system and you can get out anywhere."
+      },
+      {
+        "title": "Kerosene lamps",
+        "description": "The electric lighting works intermittently. But there are kerosene lamps and a supply of fuel. Molotov cocktails will come in handy for defense."
+      },
+      {
+        "title": "Medical lab",
+        "description": "A medical lab with an operating room."
+      },
+      {
+        "title": "Media library",
+        "description": "There is an autonomous media library, but it only has porn films — apparently from the entire history of cinema."
+      },
+      {
+        "title": "Junk",
+        "description": "Mattresses full of holes, rags and abandoned construction debris. Among the junk are ancient newspapers, all the way back from 2020!"
+      },
+      {
+        "title": "Sacrificial altar",
+        "description": "There are exactly as many beds as there are people. One of them stands apart and looks like a sacrificial altar."
+      },
+      {
+        "title": "Buckwheat",
+        "description": "The only food supply is buckwheat. But there's a lot of it — looks like a double supply."
+      },
+      {
+        "title": "Dynamo",
+        "description": "A backup bicycle-powered generator and a pile of scrap metal."
+      },
+      {
+        "title": "Voice control",
+        "description": "The bunker is run by an AI with a voice interface. It understands commands on the fifth try."
+      },
+      {
+        "title": "Hypnomodule",
+        "description": "A hypno-telepathic communication module and a paranormal field detector."
+      },
+      {
+        "title": "Together for 10 years",
+        "description": "This bunker will only let you out after 10 years. The food supply matches. But surely more than one mishap will happen in that time. (In the finale, reveal an extra threat)",
+        "effect": "extra_threat"
+      },
+      {
+        "title": "Mysterious journal",
+        "description": "A strange old journal containing the names of everyone on your team standing at the bunker. Next to them, dates from 33 years ago and an exact description of everything happening to you. (In the finale, don't reveal 1 threat card)",
+        "effect": "fewer_threat"
+      },
+      {
+        "title": "Smuggler's notes",
+        "description": "A smuggler's library. Who hasn't hidden in this bunker! It describes in detail all the valuable works of art in the area, with routes for getting them out past the police."
+      },
+      {
+        "title": "Microwave manual",
+        "description": "There is no toilet paper in the bunker. But you found a manual on reprogramming a microwave in 7,174 languages. You can learn programming and languages at the same time."
+      }
+    ]
+  },
+  "threats": {
+    "label": "Threat",
+    "hide": true,
+    "items": [
+      {
+        "title": "Psi attack",
+        "description": "Some kind of radiation seems to be increasing stress and causing panic.\nYou need characters/equipment that can help relieve stress."
+      },
+      {
+        "title": "Water poisoning",
+        "description": "Something has gone wrong with the water purification system.\nChemical filtration will help. Or you have to somehow get clean water on trips into the surrounding area. Otherwise you will need medical help."
+      },
+      {
+        "title": "Ghosts",
+        "description": "Paranormal phenomena may disrupt the bunker's life support system.\nCharacters who can convince the ghosts (or whatever they are) to leave the bunker, or exorcise them, will help you."
+      },
+      {
+        "title": "Stress virus",
+        "description": "An outbreak of a deadly virus that only develops under stress.\nMedical skills/equipment will be useful, as well as any ways to control stress. Don't panic, everything is fine, we're all going to die anyway..."
+      },
+      {
+        "title": "Flooding",
+        "description": "Water is getting into the bunker and it might simply flood you!\nYou need to reconfigure the bunker's computer control system or come up with some engineering solution to pump out the water."
+      },
+      {
+        "title": "Captcha",
+        "description": "The bunker's control AI has \"glitched\" and is blocking life support — you must prove to the soulless computer that there are living, breathing people in the bunker.\nThe test checks the one thing that sets humans apart from robots — the capacity for creativity. You need to pass it."
+      },
+      {
+        "title": "All quiet",
+        "description": "Lucky you — nothing happened!"
+      },
+      {
+        "title": "Earthquake",
+        "description": "A small local earthquake threatens to crush your bunker and damage the life support systems.\nYou urgently need to reinforce the weak spots — doors and ventilation. Or stop the earthquake with some kind of magic."
+      },
+      {
+        "title": "Rat invasion",
+        "description": "Rats have got into your food supplies and are causing irreparable damage.\nCharacters who can exterminate rodents, or extra food resources, will help you."
+      },
+      {
+        "title": "Kitchen explosion",
+        "description": "A collapse in the kitchen and storage blocks.\nCharacters who know the area and can go on trips to find food will help you, or those who can get food in the bunker's basements by setting up a farm or hunting rats."
+      },
+      {
+        "title": "Attack from outside",
+        "description": "Some wild people are trying to break into the bunker — you must do something right now.\nCharacters with military or hunting skills, who can set up alarms and surveillance, and stocks of weapons and electronics will help you."
+      }
+    ]
+  },
+  "specials": {
+    "label": "Special card",
+    "items": [
+      {
+        "title": "Took it with me",
+        "description": "Play this card only if you are exiled.\nWhile everyone was distracted, something went missing from the bunker: take any revealed bunker card — it now belongs to the exiles.",
+        "effect": "took_with_me"
+      },
+      {
+        "title": "Be a friend",
+        "description": "The chosen player cannot vote against you until the end of the game.",
+        "effect": "be_friend"
+      },
+      {
+        "title": "Turned on the light",
+        "description": "Replace any revealed bunker card with a random one from the deck.",
+        "effect": "light_on"
+      },
+      {
+        "title": "Loud voice",
+        "description": "Your vote counts as two in this vote.",
+        "effect": "loud_voice"
+      },
+      {
+        "title": "Let's be honest",
+        "description": "Collect all revealed baggage cards from the players who are not exiled, shuffle them and deal them out again.",
+        "effect": "honest"
+      },
+      {
+        "title": "Secret threat",
+        "description": "Play this card only if you are exiled.\nA gang of marauders found out about the bunker: in the finale this card is an extra threat for those in the bunker — they must defend themselves or negotiate.",
+        "effect": "secret_threat"
+      },
+      {
+        "title": "Expired pills",
+        "description": "Replace any player's revealed health card with a random one from the deck.",
+        "effect": "expired_pills"
+      },
+      {
+        "title": "Direct question",
+        "description": "Choose a card type: until the end of the round, on their turn everyone must reveal a card of this type if it isn't revealed yet.",
+        "effect": "direct_question"
+      },
+      {
+        "title": "Good pills",
+        "description": "Discard any player's revealed health card.",
+        "effect": "good_pills"
+      },
+      {
+        "title": "Plan B",
+        "description": "Everyone must vote again, choosing a different candidate.",
+        "effect": "plan_b"
+      },
+      {
+        "title": "Fake diploma",
+        "description": "Replace any player's revealed profession card with a random one from the deck.",
+        "effect": "fake_diploma"
+      },
+      {
+        "title": "Card swap",
+        "description": "Swap revealed baggage cards with the player on your right or left.",
+        "effect": "swap_goods"
+      },
+      {
+        "title": "Silence",
+        "description": "Nobody speaks for the rest of this voting round. Gestures and pantomime are allowed.",
+        "effect": "silence"
+      },
+      {
+        "title": "Card swap",
+        "description": "Swap revealed biology cards with the player on your right or left.",
+        "effect": "swap_bio"
+      },
+      {
+        "title": "I need it more",
+        "description": "Take a baggage card from any player.\nThe victim draws 1 more special condition card from the deck.",
+        "effect": "need_more"
+      },
+      {
+        "title": "Protect the eldest",
+        "description": "Keep this card secret until you are exiled.\nIf the eldest player (among those whose age is revealed) is exiled, next time you must vote against yourself.",
+        "effect": "protect_oldest"
+      },
+      {
+        "title": "Kompromat",
+        "description": "Votes against the chosen player are doubled this round, but you don't vote yourself.",
+        "effect": "compromat"
+      },
+      {
+        "title": "Discredit",
+        "description": "The chosen player's vote doesn't count in this vote.",
+        "effect": "discredit"
+      },
+      {
+        "title": "Protect the player on your left",
+        "description": "Keep this card secret until you are exiled.\nIf the player on your left is exiled, next time you must vote against yourself.",
+        "effect": "protect_left"
+      },
+      {
+        "title": "Sabotage",
+        "description": "Play this card only if you are exiled.\nWhile everyone was distracted, someone sneaked into the bunker: discard any revealed bunker card.",
+        "effect": "diversion"
+      },
+      {
+        "title": "Protect the player on your right",
+        "description": "Keep this card secret until you are exiled.\nIf the player on your right is exiled, next time you must vote against yourself.",
+        "effect": "protect_right"
+      },
+      {
+        "title": "Protect the youngest",
+        "description": "Keep this card secret until you are exiled.\nIf the youngest player (among those whose age is revealed) is exiled, next time you must vote against yourself.",
+        "effect": "protect_youngest"
+      }
+    ]
+  }
+}
